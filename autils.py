@@ -10,14 +10,23 @@ from autils import props
 from tabulate import tabulate # used to show lists of dictionaries (e.g., for setpoint info)
 
 
-def textdone():
-    print('\r' +'\033[32m' + '^ DONE!' + '\033[0m' + '\n')
+def textdone(suffix='', inline=False):
+    """
+    Print a green 'DONE' message.
 
+    Parameters
+    ----------
+    suffix : str, optional
+        Text appended after the message (e.g., timing information).
+    inline : bool, optional
+        If True, append the message to the current line (i.e., after a
+        print(..., end='') statement). Otherwise, print on a new line.
+    """
+    if inline:
+        print('\033[32m' + ' < DONE!' + '\033[0m' + suffix)
+    else:
+        print('\r' + '\033[32m' + '^ DONE!' + '\033[0m' + suffix + '\n')
 
-import numpy as np
-from collections import UserDict
-import inspect
-from tabulate import tabulate  # Assuming this library is available for __repr__
 
 class ComputedProperties(UserDict):
     """
@@ -104,24 +113,32 @@ class ComputedProperties(UserDict):
             return tabulate(cols, headers=keys)
 
     def apply_functions(self, funcs):
-        """Iteratively apply dictionary of functions to fill values."""
+        """
+        Iteratively apply dictionary of functions to fill missing values.
+
+        Each value in funcs is either a single function or a list of
+        alternative functions for the same key (e.g., to compute a value
+        from different combinations of inputs). Function argument names
+        must match property names. Functions are applied until no
+        further values can be computed.
+        """
+        funcs = {key: f if isinstance(f, (list, tuple)) else [f] for key, f in funcs.items()}
         values = {key: self.data.get(key, None) for key in funcs.keys()}
         changed = True
-        
+
         while changed:
             changed = False
-            for key, f in funcs.items():
-                if values.get(key) is not None:
-                    continue
-                args = inspect.signature(f).parameters.keys()
-                
-                # Use self.data to check if required inputs are available
-                if all(values.get(arg) is not None for arg in args):
-                    # Compute the new value
-                    computed_args = [values[arg] for arg in args]
-                    values[key] = f(*computed_args)
-                    changed = True
-        
+            for key, fs in funcs.items():
+                for f in fs:
+                    if values.get(key) is not None:
+                        break
+                    args = inspect.signature(f).parameters.keys()
+
+                    # Check if required inputs are available.
+                    if all(values.get(arg, self.data.get(arg)) is not None for arg in args):
+                        values[key] = f(*[values.get(arg, self.data.get(arg)) for arg in args])
+                        changed = True
+
         # Reassign updated values (merges into self.data)
         self.data.update(values)
     
@@ -148,8 +165,8 @@ class ComputedProperties(UserDict):
 
         cols = np.vstack([np.atleast_1d(self.data[k]).ravel() for k in keys]).T
 
-        # Compute magnitude and quantize for tolerance
-        mags = np.floor(np.log10(np.abs(cols)))
+        # Compute magnitude and quantize for tolerance (zeros are left as-is)
+        mags = np.floor(np.log10(np.abs(np.where(cols == 0, 1, cols))))
         factor = 10**(-np.log10(tol) - mags - 1)
         quantized = np.round(cols * factor) / factor
 
@@ -299,29 +316,29 @@ def massmob_add(prop, f1, v1=None, f2=None, v2=None):
     v2 (any): Value corresponding to f2.
 
     Returns:
-    MassMob: New MassMob instance with combined properties.
+    A copy of prop with the mass-mobility properties added. Instrument
+    property objects (e.g., props.PMAProp) keep their class. Other inputs
+    are returned as ComputedProperties.
     """
-    
-    # 1. Extract existing properties from prop
-    if isinstance(prop, MassMob):
-        # Access the underlying dictionary from the MassMob instance
-        existing_props = prop.data.copy()
-    else:
-        # If it's a regular dict, copy it
-        existing_props = prop.copy()
 
-    # 2. Determine new mass-mobility inputs
+    # Determine new mass-mobility inputs
     if v1 is None:  # Case 1: f1 is a preset name (e.g., 'NaCl')
         inputs = {'name': f1}
     else:  # Case 2: f1, v1, f2, v2 are name-value pairs
         inputs = {f1: v1}
         if f2 is not None:
              inputs[f2] = v2
-    
-    prop = {**existing_props, **MassMob(**inputs)}  # merge properties
-    prop = ComputedProperties(**prop)  # convert back to ComputedProperties
+    mm = MassMob(**inputs)
 
-    return prop
+    # Instrument property objects keep their class (and derived properties).
+    if isinstance(prop, props.Prop):
+        prop = prop.copy()
+        prop.update(mm.data)
+        return prop
+
+    # Otherwise, merge into a ComputedProperties object.
+    existing_props = prop.data.copy() if isinstance(prop, UserDict) else dict(prop)
+    return ComputedProperties(**{**existing_props, **mm.data})
 
 
 def massmob_update(prop, f, v, fc=None):
@@ -1279,16 +1296,7 @@ def dn2m(Ni, di, prop, type='HC'):
 #== Other utilities =============================================#
 def prop_update_flow(prop, Q):
     """
-    Update the flow rate and v_bar in the properties dictionary.
-
-    Parameters:
-    prop (dict): Dictionary containing the properties.
-    Q (float): Flow rate.
-
-    Returns:
-    dict: Updated properties dictionary.
+    Update the flow rate of a PMA property object. Alias for props.update_flow().
     """
-    prop['Q'] = Q
-    prop['v_bar'] = prop['Q'] / prop['A']
-    return prop
+    return props.update_flow(prop, Q)
 
