@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+   <title>autils | Aerosol utilities</title>
+   <meta name="description" content="A simple web app showing the equivalence of different aerosol particle sizes and distribution moments.">
+   <meta name="author" content="Timothy A. Sipkens">
+   <meta name="keywords" content="aerosol, particle size, calculator, autils, sipkens">
+   <meta name="robots" content="index,follow">
+   <meta name="theme-color" content="#FFFFFF">
+   <meta name="color-scheme" content="light dark">
+   <link rel="canonical" href="https://tsipkens.github.io/autils/app/">
+
+   <meta property="og:type" content="website">
+   <meta property="og:url" content="https://tsipkens.github.io/autils/app/">
+   <meta property="og:title" content="autils | Aerosol utilities">
+   <meta property="og:description" content="Convert between equivalent aerosol particle sizes, masses and mobilities, and between moments of lognormal size distributions.">
+
+   <link rel="icon" type="image/png" href="imgs/favicon-magenta.png">
+
+   <!-- Outfit -->
+   <link rel="preconnect" href="https://fonts.googleapis.com">
+   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+
+   <!-- Plotting. All calculations run in Python (autils, via Pyodide); see js/app.js -->
+   <script src="https://d3js.org/d3.v4.min.js"></script>
+   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+
+   <link rel="stylesheet" href="style.css">
+   <script src="js/theme.js"></script>
+</head>
+<body class="py-loading">
+
+   <header class="top">
+      <div class="wrap head">
+         <a class="brand" href="#" aria-label="autils, back to top">
+            <span class="logo" aria-hidden="true"></span>
+            <span class="brand-name">a<b>utils</b></span>
+         </a>
+         <nav class="nav" aria-label="Sections">
+            <a data-nav="setup" href="#setup">Setup</a>
+            <a data-nav="sizes" href="#sizes">Sizes</a>
+            <a data-nav="dist" href="#dist">Distributions</a>
+            <a data-nav="charge" href="#charge">Charge</a>
+            <a data-nav="notes" href="#notes">Notes</a>
+         </nav>
+         <div class="tools">
+            <a class="btn icon gh" href="https://github.com/tsipkens/autils/tree/main/app" aria-label="GitHub repository" title="GitHub repository"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4"/></svg></a>
+            <button class="dn" id="theme" type="button" role="switch" aria-checked="false" aria-label="Dark mode" title="Toggle theme">
+               <span class="dn-track"><span class="dn-stars"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="dn-cloud"></span></span>
+               <span class="dn-knob"><i></i><i></i><i></i></span>
+            </button>
+            <button class="btn icon menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="drawer">
+               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </button>
+         </div>
+      </div>
+   </header>
+
+   <div class="scrim" id="scrim"></div>
+   <aside class="drawer" id="drawer" aria-label="Menu" inert>
+      <div class="drawer-head">
+         <span class="drawer-title">Menu</span>
+         <button class="btn icon" id="menuClose" type="button" aria-label="Close menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+         </button>
+      </div>
+      <nav aria-label="Sections">
+         <a data-nav="setup" href="#setup">Setup</a>
+         <a data-nav="sizes" href="#sizes">Sizes</a>
+         <a data-nav="dist" href="#dist">Distributions</a>
+         <a data-nav="charge" href="#charge">Charge</a>
+         <a data-nav="notes" href="#notes">Notes</a>
+         <a href="https://github.com/tsipkens/autils/tree/main/app">GitHub</a>
+      </nav>
+   </aside>
+
+   <main class="wrap">
+
+      <section class="intro">
+         <h1>Aerosol <b>utilities</b></h1>
+         <p class="lede">Convert between equivalent particle sizes, masses and mobilities, and between moments of lognormal size distributions.</p>
+         <p class="py-status" id="py-status" data-state="busy" role="status" aria-live="polite"><span class="py-dot" aria-hidden="true"></span><span id="py-msg">Starting Python…</span></p>
+         <div class="links">
+            <a class="btn" href="https://github.com/tsipkens/autils/tree/main/app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4"/></svg> Code</a>
+            <a class="btn" href="https://github.com/tsipkens/autils"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4"/></svg> Python package</a>
+         </div>
+      </section>
+
+      <section id="setup" class="fold">
+         <div class="sec-head fold-head"><h2>Setup</h2><button class="fold-btn" type="button" aria-expanded="true" aria-controls="setup-body" aria-label="Show or hide Setup" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><span class="fold-sum hint" data-summary="{gas-val} · {T-val} K · {p-val} atm · ρ&lt;sub&gt;eff,100&lt;/sub&gt; {rho100-val} kg/m³ · D&lt;sub&gt;m&lt;/sub&gt; {zet-val}" aria-live="polite"></span></div>
+         <div class="fold-body" id="setup-body"><div class="fold-in">
+         <div class="prose">
+            <p>The gas and the mass-mobility parameters set here are used throughout the rest of the app. ρ<sub>eff,100</sub> is the effective density of a particle with a 100 nm mobility diameter. The default is soot<a class="fn" href="#ref1">[1]</a>.</p>
+         </div>
+         <div class="stack">
+            <div class="panel fold collapsed" id="gas-panel">
+                  <div class="panel-head fold-head"><span class="sum"><h3>Gas properties</h3><span class="fold-sum hint" data-summary="{gas-val} · {T-val} K · {p-val} atm" aria-live="polite"></span></span><button class="fold-btn" type="button" aria-expanded="false" aria-controls="gas-panel-body" aria-label="Show or hide Gas properties" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+                  <div class="fold-body" id="gas-panel-body" inert><div class="fold-in">
+                  <div class="fields" aria-label="Inputs">
+                     <div class="field"><label for="T-val">Temperature</label><div class="input"><input id="T-val" type="number" inputmode="decimal" step="any" value="296.15" onchange="updater()"><span class="unit">K</span></div></div>
+                     <div class="field"><label for="p-val">Pressure</label><div class="input"><input id="p-val" type="number" inputmode="decimal" step="any" value="1" onchange="updater()"><span class="unit">atm</span></div></div>
+                     <div class="field"><label for="gas-val">Gas</label><div class="input">
+                        <select id="gas-val" name="gas-val" onchange="updater()">
+                           <option value="Air">Air</option><option value="Ar">Ar</option><option value="He">He</option>
+                           <option value="H2">H₂</option><option value="CH4">CH₄</option><option value="C2H6">C₂H₆</option>
+                           <option value="C4H10">C₄H₁₀</option><option value="N2O">N₂O</option><option value="CO2">CO₂</option>
+                        </select>
+                        <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                     </div></div>
+                  </div>
+                  <div class="stats" aria-label="Results">
+                     <div class="stat"><span>Viscosity <a class="info" href="wiki.html" aria-label="More information" title="More information"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg></a></span><div class="val"><div class="output-div" id="mu-val">-</div><span class="output-unit">Pa·s</span></div></div>
+                     <div class="stat"><span>Mean free path <a class="info" href="wiki.html" aria-label="More information" title="More information"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg></a></span><div class="val"><div class="output-div" id="lam-val">-</div><span class="output-unit">nm</span></div></div>
+                  </div>
+                  </div></div>
+               </div>
+            <div class="panel fold">
+                  <div class="panel-head fold-head"><span class="sum"><h3>Mass-mobility relationship</h3><span class="fold-sum hint" data-summary="ρ&lt;sub&gt;eff,100&lt;/sub&gt; {rho100-val} kg/m³ · D&lt;sub&gt;m&lt;/sub&gt; {zet-val} · ρ&lt;sub&gt;m&lt;/sub&gt; {rhom-val} kg/m³" aria-live="polite"></span></span><div class="chips" id="presets" role="group" aria-label="Material presets">
+                     <button type="button" class="chip" data-preset="510,2.48,1860" aria-pressed="false" title="Soot, Olfert and Rogak (2019)">Soot</button>
+                     <button type="button" class="chip" data-preset="1940,2.97,2160" aria-pressed="false" title="NaCl, Sipkens et al. (2022)">NaCl</button>
+                     <button type="button" class="chip" data-preset="1000,3,1000" aria-pressed="false" title="Water or PSL spheres">Water / PSL</button>
+                  </div><button class="fold-btn" type="button" aria-expanded="true" aria-controls="panel2-body" aria-label="Show or hide Mass-mobility relationship" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+                  <div class="fold-body" id="panel2-body"><div class="fold-in">
+                  <div class="fields" aria-label="Inputs">
+                     <div class="field"><label for="rho100-val">ρ<sub>eff,100</sub></label><div class="input"><input id="rho100-val" type="number" inputmode="decimal" step="1" value="510" onchange="updater()"><span class="unit">kg/m<sup>3</sup></span></div></div>
+                     <div class="field"><label for="zet-val">Exponent, D<sub>m</sub></label><div class="input no-unit"><input id="zet-val" type="number" inputmode="decimal" step="0.01" value="2.48" onchange="updater()"></div></div>
+                     <div class="field"><label for="rhom-val">Material density, ρ<sub>m</sub></label><div class="input"><input id="rhom-val" type="number" inputmode="decimal" step="1" value="1860" onchange="updater()"><span class="unit">kg/m<sup>3</sup></span></div></div>
+                  </div>
+                  <div class="stats" aria-label="Results">
+                     <div class="stat"><span>Pre-factor, k (m<sub>0</sub>)</span><div class="val"><div class="output-div" id="m0-val">-</div><span class="output-unit">fg</span></div></div>
+                     <div class="stat"><span>Mass at 100 nm, m<sub>100</sub></span><div class="val"><div class="output-div" id="m100-val">-</div><span class="output-unit">fg</span></div></div>
+                     <div class="stat"><span>χ at 100 nm</span><div class="val"><div class="output-div" id="chi100-valo">-</div><span class="output-unit">(<div class="output-div" id="chi100s-valo">-</div>)</span></div></div>
+                  </div>
+                  </div></div>
+               </div>
+         </div>
+         </div></div>
+      </section>
+
+      <section id="sizes" class="fold">
+         <div class="sec-head fold-head"><h2>Equivalent sizes</h2><button class="fold-btn" type="button" aria-expanded="true" aria-controls="sizes-body" aria-label="Show or hide Equivalent sizes" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><span class="fold-sum hint" data-summary="d&lt;sub&gt;m&lt;/sub&gt; {dm-val} nm · d&lt;sub&gt;a&lt;/sub&gt; {da-val} nm · m&lt;sub&gt;p&lt;/sub&gt; {m-val} {m-unit} · N&lt;sub&gt;p&lt;/sub&gt; {Np-val}" aria-live="polite"></span></div>
+         <div class="fold-body" id="sizes-body"><div class="fold-in">
+         <div class="prose">
+            <p>Mass and effective density at the chosen mobility diameter come from the mass-mobility relation. Cunningham slip corrections use the expressions of Kim et al. For the dynamic shape factor and aerodynamic diameter, the value in brackets ignores the slip correction, which shows how much that effect matters.</p>
+         </div>
+         <div class="stack">
+            <div class="panel fold">
+                  <div class="panel-head fold-head"><span class="sum"><h3>Diameters, mass and mobility</h3><span class="fold-sum hint" data-summary="d&lt;sub&gt;m&lt;/sub&gt; {dm-val} nm · d&lt;sub&gt;a&lt;/sub&gt; {da-val} nm · d&lt;sub&gt;ve&lt;/sub&gt; {dve-val} nm · m&lt;sub&gt;p&lt;/sub&gt; {m-val} {m-unit}" aria-live="polite"></span></span><button class="fold-btn" type="button" aria-expanded="true" aria-controls="panel3-body" aria-label="Show or hide Diameters, mass and mobility" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+                  <div class="fold-body" id="panel3-body"><div class="fold-in">
+                  <div class="fields" aria-label="Inputs">
+                     <div class="field"><label for="dm-val">Mobility diameter, d<sub>m</sub></label><div class="input"><input id="dm-val" type="number" inputmode="decimal" step="1" value="100" onchange="updater()"><span class="unit">nm</span></div></div>
+                     <div class="field"><label for="m-val">Mass, m<sub>p</sub></label><div class="input"><input id="m-val" type="number" inputmode="decimal" step="0.1" value="0" onchange="updater(true)"><span class="unit" id="m-unit">fg</span></div></div>
+                  </div>
+                  <div class="stats" aria-label="Results">
+                     <div class="stat"><span>Volume eq. diameter</span><div class="val"><div class="output-div" id="dve-val">-</div><span class="output-unit">nm</span></div></div>
+                     <div class="stat"><span>Aerodynamic diameter</span><div class="val"><div class="output-div" id="da-val">-</div><span class="output-unit">(<div class="output-div" id="das-val">-</div>)</span><span class="output-unit">nm</span></div></div>
+                     <div class="stat"><span>ρ<sub>eff</sub> at d<sub>m</sub></span><div class="val"><div class="output-div" id="rho-val">-</div><span class="output-unit">kg/m<sup>3</sup></span></div></div>
+                     <div class="stat"><span>Packing factor at d<sub>m</sub></span><div class="val"><div class="output-div" id="packing-val">-</div></div></div>
+                     <div class="stat"><span>χ at d<sub>m</sub></span><div class="val"><div class="output-div" id="chi-val">-</div><span class="output-unit">(<div class="output-div" id="chis-val">-</div>)</span></div></div>
+                     <div class="stat"><span>Knudsen number, Kn</span><div class="val"><div class="output-div" id="Kn-val">-</div></div></div>
+                     <div class="stat"><span>Slip correction at d<sub>m</sub></span><div class="val"><div class="output-div" id="Cc-val">-</div></div></div>
+                     <div class="stat"><span>Slip correction at d<sub>a</sub></span><div class="val"><div class="output-div" id="Cca-val">-</div></div></div>
+                     <div class="stat"><span>Mechanical mobility, B</span><div class="val"><div class="output-div" id="B-val">-</div><span class="output-unit">m/(N·ns)</span></div></div>
+                     <div class="stat"><span>Electrical mobility, Z<sub>p</sub></span><div class="val"><div class="output-div" id="Zp-val">-</div><span class="output-unit">cm<sup>2</sup>/(V·s)</span></div></div>
+                     <div class="stat"><span>Diffusion coefficient, D</span><div class="val"><div class="output-div" id="D-val">-</div><span class="output-unit">cm<sup>2</sup>/s</span></div></div>
+                  </div>
+                  </div></div>
+               </div>
+            <div class="split">
+               <div class="panel fold">
+                  <div class="panel-head fold-head"><span class="sum"><h3>Primary particles</h3><span class="fold-sum hint" data-summary="d&lt;sub&gt;p&lt;/sub&gt; {dp-val} nm · N&lt;sub&gt;p&lt;/sub&gt; {Np-val}" aria-live="polite"></span></span><button class="fold-btn" type="button" aria-expanded="true" aria-controls="panel4-body" aria-label="Show or hide Primary particles" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+                  <div class="fold-body" id="panel4-body"><div class="fold-in">
+                  <div class="fields" aria-label="Inputs">
+                     <div class="field"><label for="dp100-val">d<sub>p,100</sub></label><div class="input"><input id="dp100-val" type="number" inputmode="decimal" step="0.1" value="17.8" onchange="updater()"><span class="unit">nm</span></div></div>
+                     <div class="field"><label for="Dtem-val">D<sub>TEM</sub></label><div class="input no-unit"><input id="Dtem-val" type="number" inputmode="decimal" step="0.01" value="0.35" onchange="updater()"></div></div>
+                  </div>
+                  <div class="stats" aria-label="Results">
+                     <div class="stat"><span>d<sub>p</sub> at d<sub>m</sub></span><div class="val"><div class="output-div" id="dp-val">-</div><span class="output-unit">nm</span></div></div>
+                     <div class="stat"><span>Number of primaries, N<sub>p</sub></span><div class="val"><div class="output-div" id="Np-val">-</div></div></div>
+                  </div>
+                  </div></div>
+               </div>
+               <div class="panel fold">
+                  <div class="panel-head fold-head"><span class="sum"><h3>Fractal aggregate</h3><span class="fold-sum hint" data-summary="R&lt;sub&gt;g&lt;/sub&gt; {Rg-val} nm" aria-live="polite"></span></span><button class="fold-btn" type="button" aria-expanded="true" aria-controls="panel5-body" aria-label="Show or hide Fractal aggregate" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+                  <div class="fold-body" id="panel5-body"><div class="fold-in">
+                  <div class="fields" aria-label="Inputs">
+                     <div class="field"><label for="kf-val">Pre-factor, k<sub>f</sub></label><div class="input no-unit"><input id="kf-val" type="number" inputmode="decimal" step="0.1" value="1.30" onchange="updater()"></div></div>
+                     <div class="field"><label for="Df-val">Fractal dim., D<sub>f</sub></label><div class="input no-unit"><input id="Df-val" type="number" inputmode="decimal" step="0.01" value="1.78" onchange="updater()"></div></div>
+                  </div>
+                  <div class="stats" aria-label="Results">
+                     <div class="stat"><span>Radius of gyration</span><div class="val"><div class="output-div" id="Rg-val">-</div><span class="output-unit">nm</span></div></div>
+                  </div>
+                  </div></div>
+               </div>
+               <div class="panel fold">
+                  <div class="panel-head fold-head"><span class="sum"><h3>Concentration</h3><span class="fold-sum hint" data-summary="{Ns-val} #/cm³ · {Ms-val} µg/m³" aria-live="polite"></span></span><button class="fold-btn" type="button" aria-expanded="true" aria-controls="panel6-body" aria-label="Show or hide Concentration" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+                  <div class="fold-body" id="panel6-body"><div class="fold-in">
+                  <div class="fields" aria-label="Inputs">
+                     <div class="field"><label for="Ns-val">Number conc.</label><div class="input"><input id="Ns-val" type="number" inputmode="decimal" step="1" value="1000" onchange="updater()"><span class="unit">#/cm<sup>3</sup></span></div></div>
+                  </div>
+                  <div class="stats" aria-label="Results">
+                     <div class="stat"><span>Mass conc.</span><div class="val"><div class="output-div" id="Ms-val">-</div><span class="output-unit">µg/m<sup>3</sup></span></div></div>
+                  </div>
+                  </div></div>
+               </div>
+            </div>
+         </div>
+         </div></div>
+      </section>
+
+      <section id="dist" class="fold">
+         <div class="sec-head fold-head"><h2>Distribution moments</h2><button class="fold-btn" type="button" aria-expanded="true" aria-controls="dist-body" aria-label="Show or hide Distribution moments" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><span class="fold-sum hint" data-summary="CMD {cmd-val} nm · GSD {sg-val} · MMD {mmd-val} nm · MMAD {mmad-val} nm" aria-live="polite"></span></div>
+         <div class="fold-body" id="dist-body"><div class="fold-in">
+         <div class="prose">
+            <p>Equivalent distribution moments, from the Hatch-Choate relations combined with the size conversions above. The plot shows the number distribution in blue and the mass distribution in magenta, with the matching aerodynamic diameter and single particle mass on the lower axes.</p>
+         </div>
+         <div class="stack">
+            <div class="panel fold">
+                  <div class="panel-head fold-head"><span class="sum"><h3>Lognormal distribution</h3><span class="fold-sum hint" data-summary="MMD {mmd-val} nm · MMAD {mmad-val} nm · {M-val} µg/m³" aria-live="polite"></span></span><button class="fold-btn" type="button" aria-expanded="true" aria-controls="panel7-body" aria-label="Show or hide Lognormal distribution" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+                  <div class="fold-body" id="panel7-body"><div class="fold-in">
+                  <div class="fields" aria-label="Inputs">
+                     <div class="field"><label for="cmd-val">CMD</label><div class="input"><input id="cmd-val" type="number" inputmode="decimal" step="0.1" value="75" onchange="updater()"><span class="unit">nm</span></div></div>
+                     <div class="field"><label for="sg-val">GSD</label><div class="input no-unit"><input id="sg-val" type="number" inputmode="decimal" step="0.01" min="1" max="20" value="1.8" onchange="updater()"></div></div>
+                     <div class="field"><label for="N-val">Number conc.</label><div class="input"><input id="N-val" type="number" inputmode="decimal" step="1" value="1000" onchange="updater()"><span class="unit">#/cm<sup>3</sup></span></div></div>
+                  </div>
+                  <div class="stats" aria-label="Results">
+                     <div class="stat"><span>MMD</span><div class="val"><div class="output-div" id="mmd-val">-</div><span class="output-unit">nm</span></div></div>
+                     <div class="stat"><span>CMAD</span><div class="val"><div class="output-div" id="cmad-val">-</div><span class="output-unit">nm</span></div></div>
+                     <div class="stat"><span>MMAD</span><div class="val"><div class="output-div" id="mmad-val">-</div><span class="output-unit">nm</span></div></div>
+                     <div class="stat"><span>GSD for d<sub>a</sub></span><div class="val"><div class="output-div" id="sda-val">-</div></div></div>
+                     <div class="stat"><span>CMM</span><div class="val"><div class="output-div" id="cmm-val">-</div><span class="output-unit">fg</span></div></div>
+                     <div class="stat"><span>MMM</span><div class="val"><div class="output-div" id="mmm-val">-</div><span class="output-unit">fg</span></div></div>
+                     <div class="stat"><span>GSD for m<sub>p</sub></span><div class="val"><div class="output-div" id="smp-val">-</div></div></div>
+                     <div class="stat"><span>Mass conc.</span><div class="val"><div class="output-div" id="M-val">-</div><span class="output-unit">µg/m<sup>3</sup></span></div></div>
+                  </div>
+                  </div></div>
+               </div>
+            <div class="panel fold" id="plot-panel">
+                  <div class="panel-head fold-head"><span class="sum"><h3>Distributions</h3><span class="fold-sum hint" data-summary="CMD {cmd-val} nm · MMD {mmd-val} nm" aria-live="polite"></span></span><div class="chips" aria-label="Legend"><span class="key num"><i class="sw"></i>Number</span><span class="key mass"><i class="sw"></i>Mass</span></div><button class="fold-btn" type="button" aria-expanded="true" aria-controls="plot-panel-body" aria-label="Show or hide Distributions" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+                  <div class="fold-body" id="plot-panel-body"><div class="fold-in">
+                  <div id="my_dataviz"></div>
+                  <dl class="acronyms">
+                     <div><b>CMD</b> Count median (mobility) diameter</div>
+                     <div><b>MMD</b> Mass median (mobility) diameter</div>
+                     <div><b>CMAD</b> Count median aerodynamic diameter</div>
+                     <div><b>MMAD</b> Mass median aerodynamic diameter</div>
+                     <div><b>CMM</b> Count median single particle mass</div>
+                     <div><b>MMM</b> Mass median single particle mass</div>
+                  </dl>
+                  </div></div>
+               </div>
+         </div>
+         </div></div>
+      </section>
+
+      <section id="charge" class="fold collapsed">
+         <div class="sec-head fold-head"><h2>Average charge</h2><button class="fold-btn" type="button" aria-expanded="false" aria-controls="charge-body" aria-label="Show or hide Average charge" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><span class="fold-sum hint" data-summary="m* {mstar-val} fg · ave. charge {qtr-val}" aria-live="polite"></span></div>
+         <div class="fold-body" id="charge-body" inert><div class="fold-in">
+         <div class="prose">
+            <p>Average charge methods give the average particle mass and integer charge transmitted through a mass-to-charge classifier, such as a CPMA or APM. Based on a draft manuscript that is yet to be published.</p>
+         </div>
+         <div class="stack">
+            <div class="panel fold">
+                  <div class="panel-head fold-head"><span class="sum"><h3>Mass-to-charge classifier</h3><span class="fold-sum hint" data-summary="ave. mass {mtr-val} · ave. charge {qtr-val}" aria-live="polite"></span></span><button class="fold-btn" type="button" aria-expanded="true" aria-controls="panel9-body" aria-label="Show or hide Mass-to-charge classifier" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+                  <div class="fold-body" id="panel9-body"><div class="fold-in">
+                  <div class="fields" aria-label="Inputs">
+                     <div class="field"><label for="mstar-val">Setpoint, m*</label><div class="input"><input id="mstar-val" type="number" inputmode="decimal" step="any" value="0.1" onchange="updater()"><span class="unit">fg</span></div></div>
+                     <div class="field"><label for="q0-val">Pre-factor, q<sub>0</sub></label><div class="input no-unit"><input id="q0-val" type="number" inputmode="decimal" step="any" value="0.0559" onchange="updater()"></div></div>
+                     <div class="field"><label for="nu-val">Exponent, ν</label><div class="input no-unit"><input id="nu-val" type="number" inputmode="decimal" step="0.01" value="1.0" onchange="updater()"></div></div>
+                     <div class="field"><label for="n-interp-val">Interp. factor, n</label><div class="input no-unit"><input id="n-interp-val" type="number" inputmode="decimal" step="0.01" value="2.5" onchange="updater()"></div></div>
+                  </div>
+                  <div class="stats" aria-label="Results">
+                     <div class="stat"><span>c<sub>0</sub></span><div class="val"><div class="output-div" id="c0-val">-</div></div></div>
+                     <div class="stat"><span>β</span><div class="val"><div class="output-div" id="bet-val">-</div></div></div>
+                     <div class="stat"><span>Ave. transmitted mass</span><div class="val"><div class="output-div" id="mtr-val">-</div></div></div>
+                     <div class="stat"><span>Ave. transmitted charge</span><div class="val"><div class="output-div" id="qtr-val">-</div></div></div>
+                  </div>
+                  </div></div>
+               </div>
+         </div>
+         </div></div>
+      </section>
+
+      <section id="notes" class="fold">
+         <div class="sec-head fold-head"><h2>Notes</h2><button class="fold-btn" type="button" aria-expanded="true" aria-controls="notes-body" aria-label="Show or hide Notes" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+         <div class="fold-body" id="notes-body"><div class="fold-in">
+         <div class="prose">
+            <p>Presets for the mass-mobility relationship: soot<a class="fn" href="#ref1">[1]</a> uses ρ<sub>eff,100</sub> = 510 kg/m<sup>3</sup>, ρ<sub>m</sub> = 1860 kg/m<sup>3</sup>, D<sub>m</sub> = 2.48; NaCl<a class="fn" href="#ref2">[2]</a> uses 1940 kg/m<sup>3</sup>, 2160 kg/m<sup>3</sup>, 2.97; water and PSL use 1000 kg/m<sup>3</sup>, 1000 kg/m<sup>3</sup>, 3.</p>
+            <p>This web app is under construction and has not been fully validated. The calculations run the <a href="https://github.com/tsipkens/autils">autils</a> Python package in your browser, using <a href="https://pyodide.org">Pyodide</a>, so the page and the package always give the same answers.</p>
+         </div>
+         <ol class="refs">
+            <li id="ref1"><span class="n">[1]</span><div>J. S. Olfert, S. N. Rogak. Universal relations between soot effective density and primary particle size for common combustion sources. <i>Aerosol Science and Technology</i> (2019). <a href="https://doi.org/10.1080/02786826.2019.1577949">10.1080/02786826.2019.1577949</a></div></li>
+            <li id="ref2"><span class="n">[2]</span><div>T. A. Sipkens et al. Comparison of measurement systems for assessing number- and mass-based particle filtration efficiency (2022). <a href="https://arxiv.org/abs/2201.12446">arXiv:2201.12446</a>
+               <p>For the density of NaCl.</p></div></li>
+         </ol>
+         </div></div>
+      </section>
+
+   </main>
+
+   <footer class="foot">
+      <div class="wrap foot-in">
+         <span>By <a href="https://tsipkens.github.io/">Timothy A. Sipkens</a> · Build <span id="version-number">v2026.05.02.0022</span></span>
+         <a href="#">Back to top</a>
+      </div>
+   </footer>
+
+   <script src="js/config.js"></script>
+   <script src="js/plot.js"></script>
+   <script src="js/app.js"></script>
+   <script src="js/site.js"></script>
+</body>
+</html>
