@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/imgs/favicon-magenta.png" alt="autils logo" width="72"></p>
+<p><img src="docs/imgs/favicon-magenta.png" alt="autils logo" width="96"></p>
 
 # autils
 
