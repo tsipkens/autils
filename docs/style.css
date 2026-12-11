@@ -293,8 +293,8 @@ h2 {
 .fold-in {
   min-height: 0;
   overflow: hidden;
-  padding: 2px;          /* room for focus rings inside the clip */
-  margin: -2px;
+  padding: 6px;          /* room for the 4px focus glow inside the clip (overflow hidden would cut it) */
+  margin: -6px;
   transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
 }
 
