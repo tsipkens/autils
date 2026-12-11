@@ -1,6 +1,7 @@
 import inspect
-import numpy as np
+from collections import UserDict
 
+import numpy as np
 from scipy.optimize import fsolve, minimize, least_squares
 from scipy.stats import norm
 
@@ -9,87 +10,138 @@ from autils import props
 from tabulate import tabulate # used to show lists of dictionaries (e.g., for setpoint info)
 
 
-def textdone():
-    print('\r' +'\033[32m' + '^ DONE!' + '\033[0m' + '\n')
+def textdone(suffix='', inline=False):
+    """
+    Print a green 'DONE' message.
+
+    Parameters
+    ----------
+    suffix : str, optional
+        Text appended after the message (e.g., timing information).
+    inline : bool, optional
+        If True, append the message to the current line (i.e., after a
+        print(..., end='') statement). Otherwise, print on a new line.
+    """
+    if inline:
+        print('\033[32m' + ' < DONE!' + '\033[0m' + suffix)
+    else:
+        print('\r' + '\033[32m' + '^ DONE!' + '\033[0m' + suffix + '\n')
 
 
-class ComputedProperties:
+class ComputedProperties(UserDict):
     """
-    Generic container for properties. Some properties may be used to compute others.
-    Supports vectorized inputs and dictionary-like access.
+    Generic container for properties. Subclasses collections.UserDict.
+    
+    - Data is stored in the self.data attribute (inherited from UserDict).
+    - Supports vectorized inputs and dictionary-like/attribute access.
     """
+    
     def __init__(self, **kwargs):
-        # Copy arguments into a single store dictionary
-        self._store = {k: v for k, v in kwargs.items()}
+        # UserDict.__init__ initializes self.data = {}
+        super().__init__()
+        
+        # Store properties directly in self.data (UserDict's internal dict)
+        # This replaces the need for self._store
+        self.data.update(kwargs)
+        
+        # 'toignore' must be stored as a regular attribute, not in self.data, 
+        # so it doesn't get treated as a property.
+        self.toignore = ['toignore']  
+        
+        # NOTE: We remove the manual __getitem__, __setitem__, __delitem__, 
+        # __len__, __iter__, and __contains__ methods, as they are now 
+        # correctly inherited and implemented by UserDict, operating on self.data.
+
+    # --- Attribute Access (Simplified) ---
+    # We must keep this custom __setattr__ to ensure new attributes are 
+    # stored as properties in self.data, not as normal instance attributes.
+    def __setattr__(self, name, value):
+        # Allow setting of internal UserDict attributes and specific instance attributes
+        if name in ('data', 'toignore'):
+            super().__setattr__(name, value)
+        # Treat all other assignments as property updates (i.e., put them in self.data)
+        else:
+            self.data[name] = value
+
+    # We must keep this custom __getattr__ to allow attribute access (e.g., props.rc)
+    # to retrieve items from the dictionary (self.data).
+    def __getattr__(self, name):
+        if name in self.data:
+            return self.data[name]
+        # This will raise AttributeError if the key isn't found in self.data
+        raise AttributeError(f"'ComputedProperties' object has no attribute '{name}'")
+
+    # --- Original Methods (Modified to use self.data) ---
 
     def check_lengths(self):
-        """
-        Broadcast all non-None attributes to the same length.
-        """
-        # Collect all non-None attributes except 'prop'
-        not_none = {k: np.atleast_1d(v) for k, v in self._store.items() if v is not None and k != 'prop'}
+        """Broadcast all non-None attributes to the same length."""
+        # Collect all non-None attributes except in toignore
+        # Note: self.data is the dictionary store
+        not_none = {k: np.atleast_1d(v) for k, v in self.data.items() 
+                    if v is not None and k not in self.toignore}
         if not not_none:
             return
+            
         target_len = max(v.size for v in not_none.values())
         for k, v in not_none.items():
             if v.size != target_len:
-                self._store[k] = np.broadcast_to(v, target_len)
-
-    # --- dictionary-like interface ---
-    def __getitem__(self, key):
-        if key in self._store:
-            return np.expand_dims(self._store[key], 1)
-        raise KeyError(f"Key '{key}' not found.")
-
-    def __setitem__(self, key, value):
-        self._store[key] = value
-
-    def __iter__(self):
-        return iter(self._store)
-
-    def __len__(self):
-        return len(self._store)
-
-    # --- display ---
+                self.data[k] = np.broadcast_to(v, target_len)
+    
     def __repr__(self):
-        keys = [k for k, v in self._store.items() if v is not None and k != 'prop']
+        """Display using tabulate."""
+        keys = [k for k, v in self.data.items() if v is not None and k not in self.toignore]
         if not keys:
             return "<Empty Store>"
-        cols = np.vstack([np.atleast_1d(self._store[k]).ravel() for k in keys]).T
-        return tabulate(cols, headers=keys)
+        
+        if len(np.atleast_1d(self.data[keys[0]])) == 1:
+            """Override __repr__ to use self.data (UserDict internal store)."""
+            lines = ["\r\033[32mProperties:\033[0m"]
+            
+            # Iterate over self.data, which holds all properties
+            for attr, val in self.data.items():
+                # Ensure 'toignore' is handled if it's stored in self.data for some reason
+                if attr not in self.toignore:
+                    lines.append(f"  \033[34m{attr}\033[0m → {repr(val)}")
+            return "\n".join(lines)
 
-    # --- utility to fill values using functions ---
+        else:  # ensure all columns are the same size before stacking to form table
+            try:
+                cols = np.vstack([np.atleast_1d(self.data[k]).ravel() for k in keys]).T
+            except ValueError:
+                return "<Error: Property lengths do not match>"
+
+            return tabulate(cols, headers=keys)
+
     def apply_functions(self, funcs):
         """
-        Iteratively apply dictionary of functions to fill values.
+        Iteratively apply dictionary of functions to fill missing values.
 
-        Parameters
-        ----------
-        values : dict
-            Dictionary of existing values (None if missing).
-        funcs : dict
-            Dictionary of functions keyed by the value they compute.
+        Each value in funcs is either a single function or a list of
+        alternative functions for the same key (e.g., to compute a value
+        from different combinations of inputs). Function argument names
+        must match property names. Functions are applied until no
+        further values can be computed.
         """
-        values = {key: self._store.get(key, None) for key in funcs.keys()}  # get existing values
-
+        funcs = {key: f if isinstance(f, (list, tuple)) else [f] for key, f in funcs.items()}
+        values = {key: self.data.get(key, None) for key in funcs.keys()}
         changed = True
+
         while changed:
             changed = False
-            for key, f in funcs.items():
-                if values.get(key) is not None:
-                    continue
-                args = inspect.signature(f).parameters.keys()
-                if all(values.get(arg) is not None for arg in args):
-                    values[key] = f(*(values[arg] for arg in args))
-                    changed = True
+            for key, fs in funcs.items():
+                for f in fs:
+                    if values.get(key) is not None:
+                        break
+                    args = inspect.signature(f).parameters.keys()
 
-        # Reassign updated values
-        self._store.update(values)
+                    # Check if required inputs are available.
+                    if all(values.get(arg, self.data.get(arg)) is not None for arg in args):
+                        values[key] = f(*[values.get(arg, self.data.get(arg)) for arg in args])
+                        changed = True
 
-    # --- convenience ---
-    def as_dict(self):
-        return dict(self._store)
-
+        # Reassign updated values (merges into self.data)
+        self.data.update(values)
+    
     # --- utilities for unique combinations ---
     def unique(self, tol=1e-4):
         """
@@ -107,20 +159,20 @@ class ComputedProperties:
         np.ndarray
             Index mapping to reconstruct original instance.
         """
-        keys = [k for k, v in self._store.items() if v is not None and k != 'prop']
+        keys = [k for k, v in self.data.items() if v is not None and not k in self.toignore]
         if not keys:
             return ComputedProperties(), np.array([], dtype=int)
 
-        cols = np.vstack([np.atleast_1d(self._store[k]).ravel() for k in keys]).T
+        cols = np.vstack([np.atleast_1d(self.data[k]).ravel() for k in keys]).T
 
-        # Compute magnitude and quantize for tolerance
-        mags = np.floor(np.log10(np.abs(cols)))
+        # Compute magnitude and quantize for tolerance (zeros are left as-is)
+        mags = np.floor(np.log10(np.abs(np.where(cols == 0, 1, cols))))
         factor = 10**(-np.log10(tol) - mags - 1)
         quantized = np.round(cols * factor) / factor
 
         # Find unique rows and index mapping
         unique_rows, idx = np.unique(quantized, axis=0, return_inverse=True)
-        unique_values = {k: unique_rows[:, i] for i, k in enumerate(keys)}
+        unique_values = {k: unique_rows[:, ii] for ii, k in enumerate(keys)}
 
         return ComputedProperties(**unique_values), idx
 
@@ -139,58 +191,31 @@ class ComputedProperties:
         ComputedProperties
             Reconstructed instance matching the original size.
         """
-        keys = [k for k, v in self._store.items() if v is not None and k != 'prop']
-        restored = {k: np.atleast_1d(self._store[k])[idx] for k in keys}
+        keys = [k for k, v in self.data.items() if v is not None and not k in self.toignore]
+        restored = {k: np.atleast_1d(self.data[k])[idx] for k in keys}
         return ComputedProperties(**restored)
+    
 
-    # --- dynamic attribute access ---
-    def __getattr__(self, name):
-        if name in self._store:
-            return self._store[name]
-        raise AttributeError(f"'ComputedProperties' object has no attribute '{name}'")
-
-    def __setattr__(self, name, value):
-        if name == '_store':
-            super().__setattr__(name, value)
-        else:
-            self._store[name] = value
-
-
-
-class MassMob:
-    def __init__(self, name=None, prop={}, **kwargs):
+class MassMob(ComputedProperties):
+    def __init__(self, name=None, prop=None, **kwargs):
         """
         Initialize a MassMob object with material properties.
 
         Parameters
         ----------
         name : str, optional
-            Name of a preset material. 
-            If provided, corresponding default properties are loaded.
-            If None, only `prop` and `kwargs` are used.
+            Name of a preset material. Default properties are loaded first.
         
         prop : dict, optional
-            Dictionary of additional properties to store in `self._store`.
-            Defaults to an empty dict.
+            Dictionary of additional properties to store. Defaults to None.
 
         **kwargs : dict
             Arbitrary keyword arguments specifying properties. These
-            override any values loaded from a preset if `name` is given.
-
-        Attributes
-        ----------
-        _store : dict
-            Stores properties passed via `prop`.
-
-        Notes
-        -----
-        - If both a preset `name` and `kwargs` are provided, the
-          `kwargs` values will override the preset defaults.
-        - This constructor ensures internal consistency by routing
-          assignments through the `store` setter.
+            override any preset values.
         """
-        
-        # Presets. 
+
+        # --- Presets ---
+        # Define presets dictionary. Use a mutable default value (dict) only for presets.
         presets = {
             "NaCl": {"zet": 3, "rho100": 2160},
             "salt": {"zet": 3, "rho100": 2160},
@@ -200,117 +225,45 @@ class MassMob:
             "santovac": {"zet": 3, "rho100": 1198},
         }
 
-        # Internal storage (always present)
-        self._store = prop  # properties that are not MassMob related
+        # 1. Prepare Initial Properties
+        initial_props = {}
+        if name and name in presets:
+            # Load defaults from preset
+            initial_props.update(presets[name])
         
-        # Use setter so consistency check runs
-        self.store = presets.get(name, kwargs)
+        # 2. Add properties from the 'prop' dictionary (passed explicitly)
+        if prop:
+            initial_props.update(prop)
+            
+        # 3. Add properties from **kwargs (Highest precedence)
+        initial_props.update(kwargs)
 
-    # ---- dict-like behavior ----
-    def __getitem__(self, key):
-        # Accept single key or tuple of keys
-        if isinstance(key, tuple):
-            return tuple(self._store[k] for k in key)
-        else:
-            return self._store[key]
+        # 4. Initialize Base Class (ComputedProperties)
+        # This calls the parent's __init__, which populates self.data.
+        super().__init__(**initial_props)
 
-    def __setitem__(self, key, value):
-        # Accept single key or tuple of keys
-        if isinstance(key, tuple):
-            if len(key) != len(value):
-                raise ValueError("Number of keys and values must match.")
-            for k, v in zip(key, value):
-                self._store[k] = v
-        else:
-            self._store[key] = value
-        self._check(key)  # always enforce consistency
+        # 5. Enforce Consistency and Compute Derived Properties
+        self._solve()
 
-    def __delitem__(self, key):
-        if isinstance(key, tuple):
-            for k in key:
-                del self._store[k]
-        else:
-            del self._store[key]
-
-    def __contains__(self, key):
-        return all(k in self._store for k in key) if isinstance(key, tuple) else key in self._store
-
-    def __iter__(self):
-        return iter(self._store)
-
-    def __len__(self):
-        return len(self._store)
-
-    # ---- property wrapper ----
-    @property
-    def store(self):
-        # return a shallow copy so callers don't mutate directly
-        return dict(self._store)
-
-    @store.setter
-    def store(self, value: dict):
-        if not isinstance(value, dict):
-            raise TypeError("store must be a dict")
-        # replace internal dict then enforce consistency
-        self._store = dict(value)
-        self._check()
-
-    # ---- string repr ----
-    def __repr__(self):
-        lines = ["\r\033[32mMassMob:\033[0m"]
-        for attr, val in self._store.items():
-            lines.append(f"  \033[34m{attr}\033[0m → {repr(val)}")
-        return "\n".join(lines)
-
-    # ---- enforce consistency ----
-    def _check(self, key=None):
-        """Fill in missing parameters and enforce internal consistency."""
-        p = self._store.copy()
-
-        # Sets of keys. 
-        sets = [["rho100", "k", "m0", "m100"], 
-                ['zet', 'Dm']]
-
-        # Handle which information to keep constant.
-        if isinstance(key, tuple):
-            p = {key[0]: p[key[0]], key[1]: p[key[1]]}
-        elif key in sets[0]:
-            p = {"zet": p["zet"], key: p[key]}  # hold zeta constant
-        elif key in sets[1]:
-            p = {"rho100": p["rho100"], "zet": p[key]}  # hold rho100 constant
-
-        # -- Check for zet / Dm consistency
-        if "zet" not in p and "Dm" not in p:
-            raise ValueError("Mass–mobility exponent (zet or Dm) required.")
-        p["zet"] = p.get("zet", p.get("Dm"))
-        p["Dm"] = p.get("Dm", p.get("zet"))
-
-        # -- Ensure m0 exists (base mass parameter)
-        if "m0" not in p:
-            if "m100" in p:  # use 100 nm mass scaling
-                p["m0"] = p["m100"] * (1 / 100) ** p["zet"]
-            elif "md" in p:  # use mass at diameter d
-                d = p.get("d", 100e-9)
-                p["m0"] = p["md"] * (1 / (d * 1e9)) ** p["zet"]
-            elif "rho0" in p:  # use bulk density at 1 nm
-                p["m0"] = p["rho0"] * np.pi / 6 * 1e-27
-            elif "rho100" in p:  # use density at 100 nm
-                p["m100"] = p["rho100"] * np.pi / 6 * (100e-9) ** 3
-                p["m0"] = p["m100"] * (1 / 100) ** p["zet"]
-            elif "rhod" in p:  # use density at diameter d
-                d = p.get("d", 100e-9)
-                p["md"] = p["rhod"] * np.pi / 6 * d**3
-                p["m0"] = p["md"] * (1 / (d * 1e9)) ** p["zet"]
-            else:
-                raise ValueError("Could not compute m0.")
-
-        # -- Fill out dependent parameters
-        p["m100"] = p["m0"] / (1 / 100) ** p["zet"]
-        p["rho0"] = p["m0"] * 6 / np.pi * 1e27
-        p["rho100"] = p["m100"] * 6 / np.pi / (100e-9) ** 3
-        p["k"] = p["m0"]  # alias
-
-        self._store = p
+    # ---- Enforce Consistency ----
+    def _solve(self):
+        """
+        Defines and applies functions iteratively to fill and validate properties.
+        Uses self.apply_functions inherited from ComputedProperties.
+        """
+        funcs = {
+            'Dm': lambda zet: zet, 
+            'zet': lambda Dm: Dm,
+            # Note: 100e-9 is 100 nanometers
+            'm100': lambda rho100: rho100 * np.pi / 6 * (100e-9) ** 3, 
+            'm0': lambda m100, zet: m100 * (1 / 100) ** zet,
+            'rho0': lambda m0: m0 * 6 / np.pi * 1e27,  # Conversion to rho0 (density at 1 nm, usually)
+            'rho100': lambda m100: m100 * 6 / np.pi / (100e-9) ** 3,
+            'k': lambda m0: m0  # alias
+        }
+        
+        # apply_functions updates self.data directly, as implemented in the parent class
+        self.apply_functions(funcs)
 
 
 #== Functions for mass-mobility relations ======================#
@@ -353,43 +306,39 @@ def massmob_init(*args):
 
 def massmob_add(prop, f1, v1=None, f2=None, v2=None):
     """
-    Add or update mass-mobility parameters in an existing prop dictionary.
-
-    This function can add mass-mobility information to a dictionary containing 
-    flow rates, temperature, pressure, and other parameters for evaluating 
-    the transfer functions of classifiers.
+    Add or update mass-mobility parameters in an existing prop structure.
 
     Parameters:
-    prop (dict): The prop structure (dictionary) to update.
-    f1 (str): Name of particle type or field to add/update.
-    v1 (any): Value corresponding to the field f1. If f1 is a string of particle type, this can be None.
+    prop (dict or MassMob): The properties structure to update.
+    f1 (str): Name of particle type OR field to add/update.
+    v1 (any): Value corresponding to f1. If f1 is a particle type, this can be None.
     f2 (str): Second field to add/update (if using name-value pairs).
-    v2 (any): Value corresponding to the field f2.
+    v2 (any): Value corresponding to f2.
 
     Returns:
-    dict: Updated prop dictionary with mass-mobility parameters.
+    A copy of prop with the mass-mobility properties added. Instrument
+    property objects (e.g., props.PMAProp) keep their class. Other inputs
+    are returned as ComputedProperties.
     """
 
-    if isinstance(prop, MassMob):
-        prop = prop._store  # convert to dictionary instead
-
-    # Remove the relevant fields to be replaced
-    fields = ['zet', 'Dm', 'm0', 'k', 'rho0', 'm100', 'rho100']
-    for field in fields:
-        if field in prop:
-            del prop[field]
-
-    if v1 is None:  # If second argument is string of particle type
+    # Determine new mass-mobility inputs
+    if v1 is None:  # Case 1: f1 is a preset name (e.g., 'NaCl')
         inputs = {'name': f1}
+    else:  # Case 2: f1, v1, f2, v2 are name-value pairs
+        inputs = {f1: v1}
+        if f2 is not None:
+             inputs[f2] = v2
+    mm = MassMob(**inputs)
 
-    else:  # If name-value pairs are provided
-        # Add new values
-        inputs = {f1: v1, f2: v2}
+    # Instrument property objects keep their class (and derived properties).
+    if isinstance(prop, props.Prop):
+        prop = prop.copy()
+        prop.update(mm.data)
+        return prop
 
-    output = MassMob(**inputs)
-    output._store = {**output._store, **prop}
-    
-    return output
+    # Otherwise, merge into a ComputedProperties object.
+    existing_props = prop.data.copy() if isinstance(prop, UserDict) else dict(prop)
+    return ComputedProperties(**{**existing_props, **mm.data})
 
 
 def massmob_update(prop, f, v, fc=None):
@@ -443,7 +392,7 @@ def fzero(fun, x0, n=3):
 
 
 #== Slip correction ============================================#
-def cc(d, T_opt=None, p=None, opt=None):
+def cc(d, T=None, p=None, opt=None):
     """
     Compute the Cunningham slip correction factor for the provided mobility diameter, d, in nm.
     
@@ -458,13 +407,10 @@ def cc(d, T_opt=None, p=None, opt=None):
     """
 
     # Handle optional arguments and defaults
-    if T_opt is None:
-        T_opt = None
-    
-    if isinstance(T_opt, str):
-        opt = T_opt
-    elif T_opt is not None:
-        T = T_opt
+    if isinstance(T, str):
+        opt = T
+    elif T is not None:
+        T = T
 
     if opt is None:
         if p is None:
@@ -641,6 +587,29 @@ def rhoeff(d, m):
             Effective density in kg/m^3.
     """
     return 6 * m / (np.pi * d**3)
+
+def dm_mp2rhoeff(d, m):
+    """
+    Alternate name of rhoeff consistent with other definitions.
+    """
+    return rhoeff(d, m)
+
+
+def dm_rhoeff2mp(d, rho):
+    """
+    Computes the effective density from mass and mobility diameter.
+    
+    Parameters:
+        d: float or array-like
+            Mobility diameter in meters.
+        rho: float or array-like
+            Effective density in kg//m^3.
+    
+    Returns:
+        mp: float or array-like
+            Single particle mass in kg.
+    """
+    return rho * np.pi * d**3 / 6
 
 
 #== Mobility diameter conversions ==============================#
@@ -819,35 +788,35 @@ def npp2dm(npp, prop):
     return 100e-9 * (npp / N100) ** (1 / (3 * (1 - prop['DTEM'])))
 
 
-def dm_da2mp(dm, da, *varargs):
+def dm_da2mp(dm, da, *args):
     """
     Compute mass from mobility and aerodynamic diameters.
 
     Parameters:
     dm (float or ndarray): Mobility diameter in meters.
     da (float or ndarray): Aerodynamic diameter in meters.
-    *varargs: Optional arguments for Cunningham slip correction calculation.
+    *args: Optional arguments for Cunningham slip correction calculation.
 
     Returns:
     mp (float or ndarray): Particle mass in kg.
     """
-    return da**2 * dm * (np.pi * 1e3 / 6 * cc(da, *varargs) / cc(dm, *varargs))
+    return da**2 * dm * (np.pi * 1e3 / 6 * cc(da, *args) / cc(dm, *args))
 
 
-def dm_da2rhoeff(dm, da, *varargs):
+def dm_da2rhoeff(dm, da, *args):
     """
     Compute effective density from mobility and aerodynamic diameters.
 
     Parameters:
     dm (float or ndarray): Mobility diameter in meters.
     da (float or ndarray): Aerodynamic diameter in meters.
-    *varargs: Optional arguments for Cunningham slip correction calculation.
+    *args: Optional arguments for Cunningham slip correction calculation.
 
     Returns:
     rho (float or ndarray): Effective density in kg/m^3.
     """
     # Compute effective density
-    return 1000 * (da / dm)**2 * cc(da, *varargs) / cc(dm, *varargs)
+    return 1000 * (da / dm)**2 * cc(da, *args) / cc(dm, *args)
 
 
 def dm_rhoeff2da(dm, rho, n=3, *args):
@@ -884,7 +853,7 @@ def dm_rhoeff2da(dm, rho, n=3, *args):
     return da
 
 
-def dm_mp2da(dm, mp, n=3, *varargs):
+def dm_mp2da(dm, mp, n=3, *args):
     """
     Compute aerodynamic diameter from mobility diameter and mass.
 
@@ -892,7 +861,7 @@ def dm_mp2da(dm, mp, n=3, *varargs):
     dm (float or ndarray): Mobility diameter in meters.
     mp (float or ndarray): Particle mass in kilograms.
     n (int, optional): Number of iterations (also see fzero).
-    *varargs: Optional arguments for Cunningham slip correction calculation.
+    *args: Optional arguments for Cunningham slip correction calculation.
 
     Returns:
     da (float or ndarray): Aerodynamic diameter in meters.
@@ -904,7 +873,7 @@ def dm_mp2da(dm, mp, n=3, *varargs):
     if n > 0:
         # Define the function to solve
         def fun(da1):
-            return 1e9 * (da * np.sqrt(cc(dm, *varargs) / cc(da1, *varargs)) - da1)
+            return 1e9 * (da * np.sqrt(cc(dm, *args) / cc(da1, *args)) - da1)
 
         # Solve for aerodynamic diameter
         da = fzero(fun, da, n)
@@ -942,7 +911,7 @@ def dve2chi(dve, prop, n=3):
     return chi
 
 
-def dve2da(dve, prop, n=3, *varargs):
+def dve2da(dve, prop, n=3, *args):
     """
     Convert volume-equivalent diameter to aerodynamic diameter.
 
@@ -950,7 +919,7 @@ def dve2da(dve, prop, n=3, *varargs):
     dve (float or ndarray): Volume-equivalent diameter in meters.
     prop (dict): Dictionary containing properties including 'rhom'.
     n (int, optional): Number of iterations (also see fzero).
-    *varargs: Optional arguments for Cunningham slip correction calculation.
+    *args: Optional arguments for Cunningham slip correction calculation.
 
     Returns:
     da (float or ndarray): Aerodynamic diameter in meters.
@@ -965,7 +934,7 @@ def dve2da(dve, prop, n=3, *varargs):
         # Define the function to solve
         def fun(da1):
             return 1e9 * (dve * np.sqrt(prop['rhom'] / rho0 / chi * 
-                                         cc(dve, *varargs) / cc(da1, *varargs)) - da1)
+                                         cc(dve, *args) / cc(da1, *args)) - da1)
 
         # Solve for aerodynamic diameter
         da = fzero(fun, da, n)
@@ -1013,7 +982,7 @@ def mp2dm(mp, prop):
     return 1e-9 * (mp / prop['m0']) ** (1 / prop['zet'])
 
 
-def mp_da2dm(mp, da, n=3, *varargs):
+def mp_da2dm(mp, da, n=3, *args):
     """
     Compute mobility diameter from particle mass and aerodynamic diameter.
 
@@ -1021,7 +990,7 @@ def mp_da2dm(mp, da, n=3, *varargs):
     mp (float or ndarray): Particle mass in kilograms.
     da (float or ndarray): Aerodynamic diameter in meters.
     n (int, optional): Number of iterations (also see fzero).
-    *varargs: Optional arguments for Cunningham slip correction calculation.
+    *args: Optional arguments for Cunningham slip correction calculation.
 
     Returns:
     dm (float or ndarray): Mobility diameter in meters.
@@ -1032,12 +1001,29 @@ def mp_da2dm(mp, da, n=3, *varargs):
     if n > 0:
         # Define the function to solve
         def fun(dm1):
-            return 1e9 * (dm * (cc(dm1, *varargs) / cc(da, *varargs)) - dm1)
+            return 1e9 * (dm * (cc(dm1, *args) / cc(da, *args)) - dm1)
 
         # Solve for mobility diameter
         dm = fzero(fun, dm, n)
 
     return dm
+
+
+def mp_da2rhoeff(mp, da, *args, **kwargs):
+    """
+    Compute mobility diameter from particle mass and aerodynamic diameter.
+
+    Parameters:
+    mp (float or ndarray): Particle mass in kilograms.
+    da (float or ndarray): Aerodynamic diameter in meters.
+    n (int, optional): Number of iterations (also see fzero).
+    *args: Optional arguments for Cunningham slip correction calculation.
+
+    Returns:
+    rho (float or ndarray): Effective density in kg/m3.
+    """
+    dm = mp_da2dm(mp, da, *args, **kwargs)  # compute mobility diameter
+    return rhoeff(dm, mp)  # then compute eff. dens. using basic definition
 
 
 def mp2zp(mp, prop, z=1, T=None, p=None):
@@ -1112,19 +1098,22 @@ def sdm2sda(sd, d, prop, n=3):
     Returns:
     float or ndarray: GSD for the aerodynamic distribution.
     """
-    d1 = np.exp(np.log(d) * 1.01)
-    d2 = np.exp(np.log(d) * 0.99)
+    return np.exp(np.log(ddm_dda(d, prop, n=3)) * np.log(sd))
+
+
+def ddm_dda(d, prop, n=3):
+    """
+    Calculate the derivative of dm with respect to da. 
+    """
+    d1 = np.exp(np.log(d) + 0.01)
+    d2 = np.exp(np.log(d) - 0.01)
 
     da1 = dm2da(d1, prop, n)
     da2 = dm2da(d2, prop, n)
 
-    sa = np.exp(
-        (np.log(da1) - np.log(da2)) /
-        (0.02 * np.log(d)) * np.log(sd)
+    return np.exp(
+        (np.log(da1) - np.log(da2)) / 0.02
     )
-
-    return sa
-
 
 def sdm2smp(sd, prop):
     """
@@ -1307,16 +1296,7 @@ def dn2m(Ni, di, prop, type='HC'):
 #== Other utilities =============================================#
 def prop_update_flow(prop, Q):
     """
-    Update the flow rate and v_bar in the properties dictionary.
-
-    Parameters:
-    prop (dict): Dictionary containing the properties.
-    Q (float): Flow rate.
-
-    Returns:
-    dict: Updated properties dictionary.
+    Update the flow rate of a PMA property object. Alias for props.update_flow().
     """
-    prop['Q'] = Q
-    prop['v_bar'] = prop['Q'] / prop['A']
-    return prop
+    return props.update_flow(prop, Q)
 
