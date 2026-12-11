@@ -293,8 +293,8 @@ h2 {
 .fold-in {
   min-height: 0;
   overflow: hidden;
-  padding: 2px;          /* room for focus rings inside the clip */
-  margin: -2px;
+  padding: 6px;          /* room for the 4px focus glow inside the clip (overflow hidden would cut it) */
+  margin: -6px;
   transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
 }
 
@@ -490,11 +490,11 @@ h2 {
    aerosol-icon-project's loading glyphs, tinted magenta. The band is fixed to the viewport,
    so a single stripe sweeps across every box at once instead of each box running its own. */
 .py-status { display: flex; align-items: center; gap: 8px; min-height: 22px; margin-top: 10px; color: var(--muted); font-size: var(--fs-sm); }
-.py-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.py-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #F5B700; }   /* loading: the sun yellow */
 .py-status[data-state="busy"] .py-dot { animation: py-pulse 1.1s ease-in-out infinite; }
-.py-status[data-state="ready"] .py-dot { background: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.py-status[data-state="ready"] .py-dot { background: #1FAA59; }   /* loaded */
 .py-status[data-state="error"] { color: var(--foreground-color); }
-.py-status[data-state="error"] .py-dot { background: var(--c5); }
+.py-status[data-state="error"] .py-dot { background: #E5383B; }   /* failed */
 .linkish { padding: 0; color: var(--link); background: none; border: 0; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 @keyframes py-pulse { 50% { opacity: 0.3; transform: scale(0.75); } }
 
