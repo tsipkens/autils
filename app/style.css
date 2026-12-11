@@ -1,0 +1,536 @@
+/* autils: aerosol size calculator
+   Colours: Magenta #E6007A (light) / #FF4FA3 (dark), with neutrals tinted toward it · Outfit throughout
+   Blue appears only in the distribution plot (number distribution).
+   Shares its structure, line weight (1.25pt) and day/night toggle with the aerosol icon project,
+   tfer-pma and the personal site. */
+
+:root {
+  color-scheme: light;
+
+  /* brand */
+  --c1: #E6007A;   /* Magenta */
+  --c2: #FF4FA3;   /* Magenta, lifted for dark mode */
+  --c3: #2F6BFF;   /* Particle Blue (icon project), used for the number distribution */
+  --c5: #FF5733;   /* Ember (rare, alerts only) */
+
+  /* surfaces + text */
+  --background-color: #FFFFFF;
+  --foreground-color: #160E13;
+  --muted: #6A5B63;
+  --line: #EDE2E8;
+  --hover: #FBEFF5;
+  --tile: #FCF8FA;
+  --tile-hover: #FAEEF4;
+  --pill: #F7F7F7;
+
+  --accent: var(--c1);
+  --link: color-mix(in srgb, var(--c1) 90%, #000000);
+
+  /* plot series */
+  --s-num: var(--c3);
+  --s-mass: var(--c1);
+
+  /* type scale */
+  --fs-xs: 0.75rem;    /* 12px: sub-units */
+  --fs-sm: 0.875rem;   /* 14px: labels, buttons, footer */
+  --fs-md: 1rem;       /* 16px: body, inputs */
+  --fs-lg: 1.125rem;   /* 18px: brand, readouts */
+  --fs-xl: 1.75rem;    /* 28px: section headings */
+
+  --stroke: 1.25pt;    /* line weight for every outline and rule */
+  --fade: color 0.3s ease, background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  --font: "Outfit", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+:root.dark-theme {
+  color-scheme: dark;
+  --background-color: #110C0F;
+  --foreground-color: #F6F0F3;
+  --muted: #A8989F;
+  --line: #2D2128;
+  --hover: #24141C;
+  --tile: #181116;
+  --tile-hover: #22151C;
+  --pill: #000000;
+  --accent: var(--c2);
+  --link: var(--c2);
+  --s-num: #5C8DFF;
+  --s-mass: var(--c2);
+}
+
+* { padding: 0; margin: 0; box-sizing: border-box; }
+
+html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+
+body {
+  font: 400 16px / 1.45 var(--font);
+  color: var(--foreground-color);
+  background-color: var(--background-color);
+  -webkit-font-smoothing: antialiased;
+  transition: var(--fade);
+}
+
+body.no-scroll { overflow: hidden; }
+
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+b { font-weight: 600; }
+ul, ol { list-style: none; }
+sub, sup { font-size: 0.72em; line-height: 0; }
+
+::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+a { color: var(--link); text-decoration: none; transition: var(--fade); }
+a:hover { color: var(--foreground-color); }
+
+p { padding: 5px 0; }
+
+.wrap { max-width: 1100px; margin: 0 auto; padding: 0 32px; }
+
+/* ---------- top bar ---------- */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: color-mix(in srgb, var(--background-color) 90%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: var(--stroke) solid var(--line);
+}
+
+.head { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 68px; }
+
+.brand { display: flex; align-items: center; gap: 10px; color: var(--foreground-color); white-space: nowrap; }
+.brand:hover { color: var(--foreground-color); }
+/* logo from the original site (recoloured copy imgs/favicon-magenta.png, whose white interior is transparent), used as a mask so it takes the theme's accent colour */
+.logo {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  background: var(--accent);
+  -webkit-mask: url(imgs/favicon-magenta.png) center / contain no-repeat;
+  mask: url(imgs/favicon-magenta.png) center / contain no-repeat;
+  transition: var(--fade);
+}
+.brand-name { font-size: var(--fs-lg); font-weight: 300; letter-spacing: -0.01em; }
+
+.nav { display: flex; align-items: center; gap: 4px; margin-left: auto; margin-right: 12px; }
+
+.nav a {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: var(--fs-md);
+  white-space: nowrap;
+}
+
+.nav a:hover, .nav a.current { color: var(--foreground-color); background: var(--hover); }
+
+.tools { display: flex; align-items: center; gap: 8px; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border: var(--stroke) solid var(--line);
+  border-radius: 10px;
+  background: var(--background-color);
+  color: var(--foreground-color);
+  font-size: var(--fs-sm);
+  transition: var(--fade);
+}
+
+.btn:hover { background: var(--hover); color: var(--foreground-color); }
+.btn.icon { width: 36px; padding: 0; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+.menu-btn { display: none; }
+
+/* ---------- day/night toggle (same as the aerosol icon project) ---------- */
+.dn {
+  --edge: var(--line);
+  --track: var(--pill);
+  --sun: #F5B700;
+  --cloud: #BDBDBD;
+  --moon: #F5F5F5;
+  --crater: #A8A8A8;
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 3.6em;
+  height: 2em;
+  padding: 0;
+  border: 0;
+  border-radius: 1em;
+  background: none;
+  font-size: 15px;
+}
+
+.dn[aria-checked="true"] { --edge: #E8E8E8; --track: #000000; }
+
+.dn-track { position: absolute; inset: 0; overflow: hidden; border: 0.111em solid var(--edge); border-radius: inherit; background: var(--track); }
+.dn-knob { position: absolute; top: 0.35em; left: 0.35em; width: 1.3em; height: 1.3em; border-radius: 50%; background: var(--sun); }
+.dn[aria-checked="true"] .dn-knob { transform: translateX(1.6em); background: var(--moon); }
+
+.dn-knob i { position: absolute; border-radius: 50%; background: var(--crater); opacity: 0; }
+.dn-knob i:nth-child(1) { width: 0.3em; height: 0.3em; top: 0.17em; right: 0.19em; }
+.dn-knob i:nth-child(2) { width: 0.21em; height: 0.21em; bottom: 0.17em; right: 0.4em; }
+.dn-knob i:nth-child(3) { width: 0.14em; height: 0.14em; top: 0.58em; left: 0.2em; }
+.dn[aria-checked="true"] .dn-knob i { opacity: 1; }
+
+.dn-stars i { position: absolute; border-radius: 50%; background: #FFFFFF; opacity: 0; transform: translateY(-0.4em); }
+.dn-stars i:nth-child(1) { left: 0.42em; top: 0.5em;  width: 0.11em; height: 0.11em; }
+.dn-stars i:nth-child(2) { left: 0.85em; top: 0.68em; width: 0.17em; height: 0.17em; }
+.dn-stars i:nth-child(3) { left: 1.25em; top: 0.38em; width: 0.11em; height: 0.11em; }
+.dn-stars i:nth-child(4) { left: 1.0em;  top: 1.2em;  width: 0.13em; height: 0.13em; }
+.dn-stars i:nth-child(5) { left: 0.5em;  top: 1.08em; width: 0.15em; height: 0.15em; }
+.dn-stars i:nth-child(6) { left: 1.5em;  top: 0.9em;  width: 0.11em; height: 0.11em; }
+.dn[aria-checked="true"] .dn-stars i { opacity: 1; transform: none; }
+
+.dn-cloud { position: absolute; right: 0.55em; bottom: 0.48em; width: 1em; height: 0.4em; border-radius: 0.22em; background: var(--cloud); }
+.dn-cloud::before, .dn-cloud::after { content: ""; position: absolute; border-radius: 50%; background: var(--cloud); }
+.dn-cloud::before { width: 0.52em; height: 0.52em; left: 0.12em; bottom: 0.16em; }
+.dn-cloud::after  { width: 0.38em; height: 0.38em; right: 0.1em; bottom: 0.16em; }
+.dn[aria-checked="true"] .dn-cloud { opacity: 0; transform: translateY(0.8em); }
+
+.dn.ready .dn-track { transition: background 0.35s, border-color 0.35s; }
+.dn.ready .dn-knob { transition: transform 0.4s cubic-bezier(0.3, 0.7, 0.2, 1), background 0.35s; }
+.dn.ready .dn-knob i { transition: opacity 0.3s 0.12s; }
+.dn.ready .dn-stars i { transition: opacity 0.3s, transform 0.4s; }
+.dn.ready .dn-stars i:nth-child(2n) { transition-delay: 0.1s; }
+.dn.ready .dn-cloud { transition: opacity 0.3s, transform 0.4s; }
+
+/* ---------- mobile menu (sidebar) ---------- */
+.scrim { position: fixed; inset: 0; z-index: 30; background: rgba(22, 14, 19, 0.45); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.scrim.show { opacity: 1; pointer-events: auto; }
+
+.drawer {
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(320px, 86vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--background-color);
+  border-left: var(--stroke) solid var(--line);
+  visibility: hidden;
+  transform: translateX(102%);
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.22s;
+}
+
+.drawer.open { visibility: visible; transform: none; box-shadow: -24px 0 48px -32px rgba(22, 14, 19, 0.45); }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; height: 60px; padding: 0 16px 0 24px; border-bottom: var(--stroke) solid var(--line); }
+.drawer-title { font-weight: 600; letter-spacing: -0.01em; }
+.drawer nav { display: flex; flex-direction: column; gap: 4px; padding: 16px; }
+.drawer nav a { display: flex; align-items: center; height: 48px; padding: 0 14px; border-radius: 12px; color: var(--muted); font-size: var(--fs-lg); }
+.drawer nav a:hover, .drawer nav a.current { color: var(--foreground-color); background: var(--hover); }
+
+/* ---------- intro ---------- */
+main { padding-bottom: 24px; }
+
+.intro { padding-top: 40px; max-width: 72ch; }
+
+h1 { font-size: clamp(2.2rem, 5vw, 3.25rem); font-weight: 300; letter-spacing: -0.02em; line-height: 1.15; }
+.lede { margin-top: 8px; color: var(--muted); font-size: var(--fs-lg); }
+.links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+
+h2 {
+  margin: 56px 0 8px;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.prose { max-width: 74ch; color: var(--muted); }
+.prose p + p { padding-top: 6px; }
+
+/* ---------- folding: every section and panel ----------
+   The whole heading row toggles; the chevron is the accessible control.
+   Sections: chevron right beside the title. Panels: chevron on the right edge, in line with the chips.
+   The body eases open downward: grid rows go 0fr -> 1fr (no height measuring), while the
+   content slides down a few pixels and fades in. */
+.fold-head { cursor: pointer; }
+
+.sec-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin: 56px 0 8px; scroll-margin-top: 88px; }
+.sec-head h2 { margin: 0; transition: var(--fade); }
+.sec-head:hover h2, .panel-head:hover h3 { color: var(--accent); }
+.sec-head .fold-sum { flex-basis: 100%; }
+
+.fold-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 8px;
+  transition: var(--fade);
+}
+
+.fold-btn svg { width: 20px; height: 20px; transition: transform 0.3s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.sec-head .fold-btn { width: 32px; height: 32px; margin-top: 3px; }
+.sec-head .fold-btn svg { width: 24px; height: 24px; }
+.fold-head:hover .fold-btn { color: var(--accent); }
+.fold.collapsed > .fold-head .fold-btn svg { transform: rotate(-90deg); }
+
+.fold-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.fold-in {
+  min-height: 0;
+  overflow: hidden;
+  padding: 2px;          /* room for focus rings inside the clip */
+  margin: -2px;
+  transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.fold.collapsed > .fold-body { grid-template-rows: 0fr; }
+.fold.collapsed > .fold-body > .fold-in { opacity: 0; transform: translateY(-10px); }
+
+.panel.fold > .fold-body > .fold-in > :first-child { margin-top: 12px; }   /* gap under the panel heading; inside the clip, so it folds away too */
+
+/* summary of the current values, shown only while collapsed */
+.fold-sum { display: none; color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.fold.collapsed > .fold-head .fold-sum { display: block; animation: sum-in 0.3s ease; }
+.fold-sum .output-unit { color: inherit; font-size: inherit; font-weight: inherit; }
+.fold-sum sub, .fold-sum sup { font-size: 0.75em; }
+@keyframes sum-in { from { opacity: 0; } }
+
+/* ---------- panels ---------- */
+.stack { display: grid; gap: 12px; margin-top: 14px; }
+.split { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; align-items: stretch; }
+
+.panel {
+  min-width: 0;
+  padding: 14px 16px;
+  background: var(--tile);
+  border: var(--stroke) solid var(--line);
+  border-radius: 14px;
+  transition: var(--fade);
+}
+
+.panel-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "sum extra btn"; align-items: center; gap: 8px 12px; min-height: 32px; }
+.panel-head h3 { transition: var(--fade); }
+.panel-head > .sum { grid-area: sum; }
+.panel-head > .chips { grid-area: extra; }
+.panel-head > .fold-btn { grid-area: btn; }
+.panel-head .sum { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; min-width: 0; }
+.panel h3 { font-size: var(--fs-md); font-weight: 600; letter-spacing: -0.01em; }
+.hint { color: var(--muted); font-size: var(--fs-sm); }
+.panel .hint { padding: 0; }
+
+/* results follow the inputs; colour, not a label, tells them apart */
+.fields + .stats { margin-top: 14px; }
+
+
+/* ---------- fields (inputs) ---------- */
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 12px; }
+.field { display: grid; gap: 4px; min-width: 0; align-content: start; }
+.field > label { color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.input { position: relative; }
+
+.input input,
+.input select {
+  width: 100%;
+  height: 38px;
+  padding: 0 44px 0 12px;
+  color: var(--foreground-color);
+  background: var(--background-color);
+  border: var(--stroke) solid var(--line);
+  border-radius: 10px;
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+  transition: var(--fade);
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.input select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 36px; }
+
+.input input::-webkit-outer-spin-button,
+.input input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.input input:hover, .input select:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+
+.input input:focus, .input select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.input .unit {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  pointer-events: none;
+}
+
+.input.no-unit input { padding-right: 12px; }
+.input .caret { position: absolute; top: 50%; right: 10px; width: 16px; height: 16px; margin-top: -8px; color: var(--muted); pointer-events: none; }
+
+/* ---------- chips (presets) ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.chip {
+  height: 32px;
+  padding: 0 14px;
+  color: var(--muted);
+  background: var(--background-color);
+  border: var(--stroke) solid var(--line);
+  border-radius: 99px;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  transition: var(--fade);
+}
+
+.chip:hover { color: var(--foreground-color); background: var(--hover); }
+.chip[aria-pressed="true"] { color: var(--foreground-color); background: color-mix(in srgb, var(--accent) 14%, var(--background-color)); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+
+/* ---------- readouts (outputs) ---------- */
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+
+.stat {
+  min-width: 0;
+  padding: 8px 12px 9px;
+  background: color-mix(in srgb, var(--accent) 4%, var(--background-color));
+  border: var(--stroke) solid color-mix(in srgb, var(--accent) 20%, var(--line));
+  border-radius: 12px;
+}
+
+.stat > span { display: block; color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat .val { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 5px; font-size: var(--fs-lg); font-weight: 500; font-variant-numeric: tabular-nums; }
+.stat .val .output-div { display: inline; }
+.stat .val .output-unit, .stat .val small { color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
+.stat .val .output-unit .output-div { color: var(--muted); }
+.stat .val .output-div .output-unit { color: inherit; font-size: inherit; font-weight: inherit; }   /* "×10^n" from format10 stays with the number */
+
+.info { display: inline-grid; vertical-align: -2px; margin-left: 2px; place-items: center; width: 16px; height: 16px; color: var(--muted); }
+.info svg { width: 14px; height: 14px; }
+.info:hover { color: var(--accent); }
+
+/* ---------- plot ---------- */
+
+.key { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px 0 12px; color: var(--muted); background: var(--background-color); border: var(--stroke) solid var(--line); border-radius: 99px; font-size: var(--fs-sm); white-space: nowrap; }
+.sw { width: 18px; height: 0; border-top: 2.5px solid var(--sw); }
+.key.num { --sw: var(--s-num); }
+.key.mass { --sw: var(--s-mass); }
+
+#my_dataviz { width: 100%; padding: 6px 0 0; }
+#my_dataviz svg { display: block; width: 100%; height: auto; overflow: visible; }
+#my_dataviz text { font-family: var(--font); }
+#my_dataviz .axis { font-size: 13px; }
+#my_dataviz .axis path, #my_dataviz .axis line { stroke: color-mix(in srgb, var(--muted) 55%, var(--line)); }
+#my_dataviz .axis text { fill: var(--muted); }
+#my_dataviz .legend-label { fill: var(--foreground-color); font-size: 13px; }
+
+.acronyms { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 24px; margin-top: 12px; padding-top: 12px; border-top: var(--stroke) solid var(--line); font-size: var(--fs-sm); color: var(--muted); }
+.acronyms b { color: var(--foreground-color); font-weight: 500; display: inline-block; min-width: 3.4em; }
+
+/* ---------- notes and references ---------- */
+.refs { display: grid; gap: 8px; max-width: 74ch; margin-top: 14px; }
+.refs li { display: grid; grid-template-columns: 2.2em 1fr; padding: 10px 14px; background: var(--tile); border: var(--stroke) solid var(--line); border-radius: 14px; transition: var(--fade); }
+.refs li:hover { background: var(--tile-hover); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.refs .n { color: var(--muted); }
+.refs p { padding: 2px 0 0; color: var(--muted); }
+.refs li:target { border-color: var(--accent); }
+
+.fn { font-size: 0.72em; vertical-align: super; line-height: 0; font-weight: 500; }
+
+/* ---------- footer ---------- */
+.foot { margin-top: 56px; border-top: var(--stroke) solid var(--line); color: var(--muted); font-size: var(--fs-sm); font-weight: 300; }
+.foot-in { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; align-items: center; padding-top: 18px; padding-bottom: 28px; }
+.foot a { color: var(--foreground-color); font-weight: 500; }
+.foot a:hover { color: var(--accent); }
+
+/* ---------- scrollbar ---------- */
+::-webkit-scrollbar { width: 16px; }
+::-webkit-scrollbar-track { background-color: var(--background-color); }
+::-webkit-scrollbar-thumb { background: var(--line); border: 4px solid var(--background-color); border-radius: 9px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+/* ---------- small screens ---------- */
+@media (max-width: 860px) {
+  .nav, .tools .gh { display: none; }
+  .menu-btn { display: inline-flex; }
+}
+
+@media (max-width: 760px) {
+  .wrap { padding: 0 16px; }
+  .head { height: 60px; }
+  .brand-name { font-size: var(--fs-md); }
+  .logo { width: 24px; height: 24px; }
+  .intro { padding-top: 32px; }
+  h2, .sec-head { margin-top: 44px; }
+  .panel { padding: 12px; }
+  .panel-head { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "sum btn" "extra extra"; }   /* chevron stays top-right, chips drop below */
+  .fields { grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); }
+  .stats { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+}
+
+/* ---------- Python status + loading shimmer ----------
+   While Python loads, the readouts, plot and summaries show the angled band from the
+   aerosol-icon-project's loading glyphs, tinted magenta. The band is fixed to the viewport,
+   so a single stripe sweeps across every box at once instead of each box running its own. */
+.py-status { display: flex; align-items: center; gap: 8px; min-height: 22px; margin-top: 10px; color: var(--muted); font-size: var(--fs-sm); }
+.py-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.py-status[data-state="busy"] .py-dot { animation: py-pulse 1.1s ease-in-out infinite; }
+.py-status[data-state="ready"] .py-dot { background: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.py-status[data-state="error"] { color: var(--foreground-color); }
+.py-status[data-state="error"] .py-dot { background: var(--c5); }
+.linkish { padding: 0; color: var(--link); background: none; border: 0; font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+@keyframes py-pulse { 50% { opacity: 0.3; transform: scale(0.75); } }
+
+body.py-loading .stat,
+body.py-loading #my_dataviz,
+body.py-loading .fold-sum { position: relative; }
+body.py-loading .stat .val,
+body.py-loading #my_dataviz > * { visibility: hidden; }
+body.py-loading .fold-sum, body.py-loading .fold-sum * { color: transparent; }
+body.py-loading .stat .val { min-height: 1.4em; }
+body.py-loading #my_dataviz { min-height: 260px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 4%, var(--background-color)); }
+body.py-loading .fold.collapsed > .fold-head .fold-sum { min-width: 14em; min-height: 1.2em; border-radius: 6px; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+
+body.py-loading { --shim: color-mix(in srgb, var(--accent) 22%, transparent); }
+.dark-theme body.py-loading { --shim: color-mix(in srgb, var(--accent) 30%, transparent); }
+body.py-loading .stat::after,
+body.py-loading #my_dataviz::after,
+body.py-loading .fold-sum::after {
+  content: "";
+  position: absolute; inset: 0;
+  visibility: visible;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, var(--shim) 50%, transparent 70%) 0 0 / 250% 100% fixed;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+
+/* when Python arrives, the values fade in */
+body:not(.py-loading) .stat .val, body:not(.py-loading) #my_dataviz > * { animation: py-in 0.4s ease; }
+@keyframes py-in { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+  body.py-loading .stat::after, body.py-loading #my_dataviz::after, body.py-loading .fold-sum::after { animation: none; background: color-mix(in srgb, var(--accent) 6%, transparent); }
+  .py-status[data-state="busy"] .py-dot { animation: none; }
+  .fold.collapsed > .fold-body > .fold-in { transform: none; }
+  html { scroll-behavior: auto; }
+}
