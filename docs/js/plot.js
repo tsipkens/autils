@@ -21,15 +21,6 @@ var logspace = function (v1, v2, n) {
     return arr;
 }
 
-var linspace = function (v1, v2, n) {
-    var arr = [];
-    var step = (v2 - v1) / (n - 1);
-    for (var ii = 0; ii < n; ii++) {
-        arr.push(v1 + (step * ii));
-    }
-    return arr;
-}
-
 var format10 = function (no, pr) {
     var no10 = Math.log10(no)
     no10 = Math.floor(no10)

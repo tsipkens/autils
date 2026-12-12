@@ -11,7 +11,7 @@ So the web app and the package can't drift apart.
 index.html          the page (plain HTML; edit directly)
 wiki.html           notes page linked from the (i) icons
 style.css           all styling, including the loading shimmer
-imgs/               favicon.png (original), favicon-magenta.png (logo, recoloured)
+imgs/               favicon-magenta.png (logo and favicon)
 js/config.js        where Pyodide and autils come from  ← the only file you normally edit
 js/app.js           loads Python, sends the inputs to it, formats the results
 js/plot.js          the d3 distribution plot (drawing only)
@@ -25,7 +25,8 @@ py/autils_app.py    the bridge: page inputs (JSON) → autils → results (JSON)
 1. The page opens with the readouts, plot and summaries showing a magenta shimmer. This is the angled
    band from the aerosol-icon-project's loading glyphs. It is fixed to the window, so one band sweeps
    across every box. A status line under the intro says what is loading.
-2. `app.js` loads Pyodide (Python 3.14) from the jsDelivr CDN. It then loads numpy, scipy and pyyaml.
+2. `app.js` loads Pyodide (Python 3.14) from the jsDelivr CDN. It then loads numpy and pyyaml
+   (scipy is replaced by a small stand-in, see `js/config.js`).
    It fetches `autils.py` and `props.py` from the first source in `config.js` that has them and puts
    them in Python's file system as the package `autils`.
 3. `py/autils_app.py` is imported. Any change to an input calls `updater()`, and `updater()` calls
@@ -34,9 +35,8 @@ py/autils_app.py    the bridge: page inputs (JSON) → autils → results (JSON)
    `Python 3.14 · autils from tsipkens/autils@main`. If loading fails, it shows the error and a
    Retry button.
 
-The first visit downloads Python itself (about 13 MB before compression), then numpy, scipy and
-its BLAS library. scipy is one of the largest pieces. The browser caches all of it, so later visits
-start much faster.
+The first visit downloads Python itself (about 13 MB before compression), then numpy and pyyaml.
+The browser caches all of it, so later visits start much faster.
 
 ## Deploying
 
@@ -103,8 +103,8 @@ the real scipy. Before deploying, do one load from the real CDN.
 
 ## Possible improvements
 
-- **Faster first load.** scipy is a large part of the download, and the calculator doesn't call it at present.
-  If autils imported scipy only inside the functions that use it, the app could skip it.
+- **Cleaner scipy handling.** The app skips scipy (the largest download) with a stand-in module in
+  `js/config.js`. If autils imported scipy only inside the functions that use it, the stand-in could go.
 - **Pinning.** Pin `autilsSources` to a release tag so a change on `main` can't break the live page.
   Then bump the tag on purpose.
 - **Offline / installable.** A service worker that caches Pyodide and the wheels would make this a PWA

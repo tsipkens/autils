@@ -11,7 +11,6 @@
   --c1: #E6007A;   /* Magenta */
   --c2: #FF4FA3;   /* Magenta, lifted for dark mode */
   --c3: #2F6BFF;   /* Particle Blue (icon project), used for the number distribution */
-  --c5: #FF5733;   /* Ember (rare, alerts only) */
 
   /* surfaces + text */
   --background-color: #FFFFFF;
@@ -31,7 +30,6 @@
   --s-mass: var(--c1);
 
   /* type scale */
-  --fs-xs: 0.75rem;    /* 12px: sub-units */
   --fs-sm: 0.875rem;   /* 14px: labels, buttons, footer */
   --fs-md: 1rem;       /* 16px: body, inputs */
   --fs-lg: 1.125rem;   /* 18px: brand, readouts */
@@ -417,16 +415,14 @@ h2 {
 
 .stat > span { display: block; color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat .val { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 5px; font-size: var(--fs-lg); font-weight: 500; font-variant-numeric: tabular-nums; }
-.stat .val .output-div { display: inline; }
-.stat .val .output-unit, .stat .val small { color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
+.stat .val .output-div { display: inline-block; }   /* inline-block so a changed value can slide in */
+.stat .val .output-unit { color: var(--muted); font-size: var(--fs-sm); font-weight: 400; }
 .stat .val .output-unit .output-div { color: var(--muted); }
 .stat .val .output-div .output-unit { color: inherit; font-size: inherit; font-weight: inherit; }   /* "×10^n" from format10 stays with the number */
 
 .info { display: inline-grid; vertical-align: -2px; margin-left: 2px; place-items: center; width: 16px; height: 16px; color: var(--muted); }
 .info svg { width: 14px; height: 14px; }
 .info:hover { color: var(--accent); }
-
-/* ---------- plot ---------- */
 
 .key { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px 0 12px; color: var(--muted); background: var(--background-color); border: var(--stroke) solid var(--line); border-radius: 99px; font-size: var(--fs-sm); white-space: nowrap; }
 .sw { width: 18px; height: 0; border-top: 2.5px solid var(--sw); }
@@ -468,7 +464,7 @@ h2 {
 
 /* ---------- small screens ---------- */
 @media (max-width: 860px) {
-  .nav, .tools .gh { display: none; }
+  .nav { display: none; }
   .menu-btn { display: inline-flex; }
 }
 
