@@ -111,7 +111,17 @@ import autils_app
   };
 
   /* ---------- outputs (same formatting as before) ---------- */
-  const show = (id, html) => { $(id).innerHTML = html; };
+  /* a readout that changes swaps straight to its new value with a short fade-in
+     (not on the first fill: the stylesheet already fades everything in once Python is ready) */
+  const shown = {}, still = matchMedia('(prefers-reduced-motion: reduce)');
+  const show = (id, html) => {
+    html = String(html);
+    if (shown[id] === html) return;
+    const first = !(id in shown);
+    shown[id] = html;
+    $(id).innerHTML = html;
+    if (!first && !still.matches) $(id).animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' });
+  };
   const prec = (v, n) => (v == null ? '-' : v.toPrecision(n));
   const sci = (v, n) => (v == null ? '-' : format10(v, n));
 
