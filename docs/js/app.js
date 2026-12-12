@@ -125,7 +125,7 @@ import autils_app
   const prec = (v, n) => (v == null ? '-' : v.toPrecision(n));
   const sci = (v, n) => (v == null ? '-' : format10(v, n));
 
-  const render = (o, fromMass) => {
+  const render = (o, fromMass, live) => {
     show('mu-val', sci(o.mu, 3));
     show('lam-val', sci(o.mfp * 1e9, 3));
 
@@ -136,7 +136,8 @@ import autils_app
 
     if (fromMass) $('dm-val').value = Number((o.dm * 1e9).toPrecision(4));
     const mfg = o.mp * 1e18;
-    if (mfg <= 1e-2) { $('m-val').value = Number((mfg * 1e3).toPrecision(3)); $('m-unit').innerHTML = 'ag'; }
+    if (live && document.activeElement === $('m-val')) { /* don't rewrite the mass while it is being typed */ }
+    else if (mfg <= 1e-2) { $('m-val').value = Number((mfg * 1e3).toPrecision(3)); $('m-unit').innerHTML = 'ag'; }
     else { $('m-val').value = Number(mfg.toPrecision(3)); $('m-unit').innerHTML = 'fg'; }
 
     show('Kn-val', sci(o.Kn, 4));
@@ -176,18 +177,29 @@ import autils_app
   };
 
   /* ---------- the one entry point the page calls ---------- */
-  window.updater = function (fromMass = false) {
+  window.updater = function (fromMass = false, live = false) {
     if (!compute) { queued = queued || fromMass; return; }   // run once Python is ready
     try {
       const out = JSON.parse(compute(JSON.stringify(collectInputs(fromMass))));
-      render(out, fromMass);
+      render(out, fromMass, live);
     } catch (err) {
+      if (live) return;   // a half-typed number (e.g. "0.") can fail; keep the last results until it's finished
       console.error(err);
       status(`Calculation failed: ${String(err.message).split('\n').filter(Boolean).pop()}`, 'error');
       return;
     }
     if ($('py-status').dataset.state === 'error') status(readyMsg, 'ready');
   };
+
+  /* update as you type: at most one calculation per frame (each takes about a millisecond).
+     Enter, Tab or leaving a field still runs the inputs' own onchange, which tidies the mass field. */
+  let typing = null;
+  document.addEventListener('input', e => {
+    const el = e.target;
+    if (!el.matches('main input[type=number]') || el.value === '') return;   // empty or not yet a number
+    if (!typing) requestAnimationFrame(() => { window.updater(typing.id === 'm-val', true); typing = null; });
+    typing = el;
+  });
 
   /* setMassMobProp: used by the preset buttons (was in output.js) */
   window.setMassMobProp = (rho, zet, rhom = rho) => {
