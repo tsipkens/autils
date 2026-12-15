@@ -62,53 +62,158 @@ class tqdm2(tqdm):
             return super().format_meter(n, total, elapsed, **kwargs)
 
 
-def get_noise(b0, n_tot=1, gam0=1e-6, f_apx=1):
+# ------ NOISE MODEL ------
+# Poisson-Gaussian model, with the signal b0 normalized such that b0 * n_tot is
+# the expected number of counts. The noisy data is
+#     b = [Poisson(b0 * n_tot) + n_tot * gam * N(0, 1)] / n_tot,
+# with variance sig^2 = b0 / n_tot + gam^2 (Poisson + additive background).
+
+def noise_std(b0, n_tot=1, gam=0., floor=1e-6):
     """
-    Simulates Poisson-Gaussian noise in signals.
+    Standard deviation of Poisson-Gaussian noise.
 
     Parameters:
     b0      : array-like
-              Raw signal representing counts or probability distribution function (PDF)
+              Signal, normalized such that b0 * n_tot is the expected counts.
     n_tot   : float, optional
-              Total counts over the PDF. Default is 1, treating b0 as counts.
-    gam0    : float, optional
-              Level of Gaussian background noise. Default is 1e6.
-    f_apx   : bool, optional
-              Flag to use Gaussian approximation for Poisson noise. Default is True.
+              Count scaling. Default 1 (b0 in counts).
+    gam     : float or array-like, optional
+              Standard deviation of additive Gaussian background, in the
+              same units as b0 (absolute, not relative). Default 0.
+    floor   : float, optional
+              Lower bound on sig, relative to max(sig), so that elements with
+              b0 = 0 and gam = 0 do not have zero variance (infinite weight).
+              Default 1e-6.
 
     Returns:
-    b       : array-like
-              Data corrupted with Poisson-Gaussian noise
-    Lb      : scipy.sparse matrix
-              Cholesky factorization of the inverse of the covariance matrix
+    sig     : np.ndarray
+              Noise standard deviation for each element of b0.
     """
-    
-    n_b = len(b0)  # Length of the data vector
-    
-    # POISSON NOISE
-    theta = 1 / n_tot
-    sig_pois = np.sqrt(theta * b0)
-    
-    # ADDITIVE GAUSSIAN NOISE
-    gamma = np.max(sig_pois) * gam0
-    sig_gaus = gamma
-    
-    # Combined noise standard deviation
-    sig = np.sqrt(sig_pois**2 + sig_gaus**2)
-    
-    # Cholesky factorization of the inverse covariance matrix
-    Lb = diags(1.0 / np.squeeze(sig), offsets=0, shape=(n_b, n_b), format='csr')
-    
-    # GENERATE NOISY DATA
-    rng = default_rng(seed=0)  # Reset random number generator for consistent noise
-    if f_apx == 1:  # Gaussian approximation
-        epsilon = sig * rng.standard_normal(size=np.shape(b0))  # Gaussian noise
-        b = np.maximum(np.round((b0 + epsilon) * n_tot), 0) / n_tot  # Add noise and remove negative counts
-    else:  # Poisson noise
-        b = sig_gaus * rng.standard_normal(size=np.shape(b0)) + rng.poisson(b0 * n_tot) / n_tot
-        b = np.maximum(b, 0)  # Remove negative Gaussian noise
-    
-    return b, Lb
+    b0 = np.asarray(b0, dtype=float).ravel()
+    sig = np.sqrt(np.maximum(b0, 0) / n_tot + np.asarray(gam, dtype=float) ** 2)
+    sig = np.broadcast_to(sig, b0.shape).copy()
+    if sig.max() > 0:
+        sig = np.maximum(sig, floor * sig.max())
+    return sig
+
+
+def noise_Lb(sig):
+    """
+    Cholesky factor of the inverse covariance, Lb = diag(1 / sig), so that
+    Lb @ (b - A @ x) is a vector of unit-variance residuals.
+    """
+    sig = np.asarray(sig, dtype=float).ravel()
+    return diags(1.0 / sig, offsets=0, shape=(len(sig), len(sig)), format='csr')
+
+
+def add_noise(b0, n_tot=1, gam=0., model='poisson', clip=False, seed=0):
+    """
+    Draw a noisy realization of the signal b0 under a Poisson-Gaussian model.
+
+    Parameters:
+    b0      : array-like
+              Noiseless signal, normalized such that b0 * n_tot is the expected counts.
+    n_tot   : float, optional
+              Count scaling. Default 1 (b0 in counts).
+    gam     : float or array-like, optional
+              Standard deviation of additive Gaussian background (same units
+              as b0). Default 0 (pure Poisson).
+    model   : str, optional
+              'poisson' (default): exact Poisson counts plus Gaussian background.
+              'gaussian': Gaussian approximation, b = b0 + sig * N(0, 1), which
+              is continuous (no rounding to counts).
+    clip    : bool, optional
+              Set negative values to zero. Default False. Only use this if the
+              downstream method requires b >= 0: clipping biases the data
+              upwards where the signal is small relative to the background, and
+              Lb (from noise_std) no longer describes the noise there.
+    seed    : int, np.random.Generator, or None, optional
+              Random seed or generator. Default 0 (reproducible). Use None for
+              a fresh realization, or pass a shared Generator (or different
+              seeds) when generating several datasets that should have
+              independent noise.
+
+    Returns:
+    b       : np.ndarray
+              Noisy data.
+    """
+    b0 = np.asarray(b0, dtype=float)
+    rng = seed if isinstance(seed, np.random.Generator) else default_rng(seed)
+    gam = np.asarray(gam, dtype=float)
+
+    if model == 'poisson':
+        b = rng.poisson(np.maximum(b0, 0) * n_tot) / n_tot
+        b = b + gam * rng.standard_normal(size=b0.shape)  # background is continuous, not counted
+    elif model == 'gaussian':
+        sig = noise_std(b0, n_tot, gam, floor=0).reshape(b0.shape)
+        b = b0 + sig * rng.standard_normal(size=b0.shape)
+    else:
+        raise ValueError(f"Unknown noise model: '{model}'.")
+
+    if clip:
+        b = np.maximum(b, 0)
+
+    return b
+
+
+def gen_noise(b0, n_tot=1, gam=0., model='poisson', clip=False, seed=0, Lb_from='true'):
+    """
+    Corrupt a signal with Poisson-Gaussian noise and return the corresponding Lb.
+
+    Parameters:
+    b0, n_tot, gam, model, clip, seed :
+              See add_noise.
+    Lb_from : str, optional
+              'true' (default): Lb from the noiseless signal b0 (oracle noise level).
+              'data': Lb estimated from the noisy data (as one would in practice),
+              using max(b, 0) in place of b0.
+
+    Returns:
+    b       : np.ndarray
+              Noisy data.
+    Lb      : scipy.sparse matrix
+              Cholesky factor of the inverse covariance, diag(1 / sig).
+    """
+    b = add_noise(b0, n_tot, gam, model=model, clip=clip, seed=seed)
+
+    if Lb_from == 'true':
+        sig = noise_std(b0, n_tot, gam)
+    elif Lb_from == 'data':
+        sig = noise_std(b, n_tot, gam)
+    else:
+        raise ValueError(f"Unknown Lb_from: '{Lb_from}'.")
+
+    return b, noise_Lb(sig)
+
+
+def get_noise(b0, n_tot=1, gam0=1e-6, f_apx=1, **kwargs):
+    """
+    Legacy interface to gen_noise, kept for existing scripts. Prefer gen_noise.
+
+    Parameters:
+    b0      : array-like
+              Signal, normalized such that b0 * n_tot is the expected counts.
+    n_tot   : float, optional
+              Count scaling. Default 1 (b0 in counts).
+    gam0    : float, optional
+              Gaussian background, relative to the maximum Poisson standard
+              deviation, i.e., gam = gam0 * sqrt(max(b0) / n_tot). Default 1e-6.
+    f_apx   : bool, optional
+              Use Gaussian approximation for Poisson noise (model='gaussian').
+              Default 1.
+    **kwargs
+              Passed to gen_noise (e.g., seed, clip, Lb_from).
+
+    Returns:
+    b       : np.ndarray
+              Noisy data.
+    Lb      : scipy.sparse matrix
+              Cholesky factor of the inverse covariance.
+    """
+    b0 = np.asarray(b0, dtype=float).ravel()
+    gam = gam0 * np.sqrt(np.max(b0) / n_tot)
+    model = 'gaussian' if f_apx else 'poisson'
+    return gen_noise(b0, n_tot, gam, model=model, **kwargs)
 
 
 def gen_data(A, d, mu, s, w=None, d_star=None, N=1e3):
@@ -140,10 +245,6 @@ def gen_data(A, d, mu, s, w=None, d_star=None, N=1e3):
         The true underlying distribution.
     """
 
-    # Weighting for multiple modes
-    if w is None:
-        w = np.ones(len(mu))
-
     # Determine whether to plot or not
     f_plot = d_star is not None
 
@@ -153,7 +254,11 @@ def gen_data(A, d, mu, s, w=None, d_star=None, N=1e3):
     if not type(mu) == list and not isinstance(mu, np.ndarray):
         mu = [mu]
         s = [s]
-        w = [w]
+        w = None if w is None else [w]
+
+    # Weighting for multiple modes
+    if w is None:
+        w = np.ones(len(mu))
 
     # Initialize the true distribution x0
     x0 = np.zeros_like(d)

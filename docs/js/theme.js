@@ -10,7 +10,7 @@
   const apply = () => {
     root.classList.toggle('dark-theme', dark);
     document.getElementById('theme')?.setAttribute('aria-checked', dark);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#110C0F' : '#FFFFFF');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0E1412' : '#EEEEEA');
   };
 
   apply();
