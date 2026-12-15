@@ -106,14 +106,14 @@ p { padding: 5px 0; }
 
 .brand { display: flex; align-items: center; gap: 10px; color: var(--foreground-color); white-space: nowrap; }
 .brand:hover { color: var(--foreground-color); }
-/* logo from the original site (recoloured copy imgs/favicon-magenta.png, whose white interior is transparent), used as a mask so it takes the theme's accent colour */
+/* logo from the original site (recoloured copy imgs/favicon-emerald.png, whose white interior is transparent), used as a mask so it takes the theme's accent colour */
 .logo {
   flex: none;
   width: 28px;
   height: 28px;
   background: var(--accent);
-  -webkit-mask: url(imgs/favicon-magenta.png) center / contain no-repeat;
-  mask: url(imgs/favicon-magenta.png) center / contain no-repeat;
+  -webkit-mask: url(imgs/favicon-emerald.png) center / contain no-repeat;
+  mask: url(imgs/favicon-emerald.png) center / contain no-repeat;
   transition: var(--fade);
 }
 .brand-name { font-size: var(--fs-lg); font-weight: 300; letter-spacing: -0.01em; }
