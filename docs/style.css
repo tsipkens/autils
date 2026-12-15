@@ -1,6 +1,8 @@
 /* autils: aerosol size calculator
-   Colours: Magenta #E6007A (light) / #FF4FA3 (dark), with neutrals tinted toward it · Outfit throughout
-   Blue appears only in the distribution plot (number distribution).
+   Colours: Emerald #1A9A6C (light) / #3FCB8F (dark), with Forest #1E4B40 and Leaf #9ACD84,
+   on warm grey neutrals · Outfit throughout
+   Forest (light) / Leaf (dark) marks the number distribution in the plot.
+   The previous magenta palette is archived in archive/palette-magenta/.
    Shares its structure, line weight (1.25pt) and day/night toggle with the aerosol icon project,
    tfer-pma and the personal site. */
 
@@ -8,22 +10,24 @@
   color-scheme: light;
 
   /* brand */
-  --c1: #E6007A;   /* Magenta */
-  --c2: #FF4FA3;   /* Magenta, lifted for dark mode */
-  --c3: #2F6BFF;   /* Particle Blue (icon project), used for the number distribution */
+  --c1: #1A9A6C;   /* Emerald */
+  --c2: #3FCB8F;   /* Emerald, lifted for dark mode */
+  --c3: #1E4B40;   /* Forest, used for the number distribution */
+  --c4: #9ACD84;   /* Leaf (light green) */
 
   /* surfaces + text */
-  --background-color: #FFFFFF;
-  --foreground-color: #160E13;
-  --muted: #6A5B63;
-  --line: #EDE2E8;
-  --hover: #FBEFF5;
-  --tile: #FCF8FA;
-  --tile-hover: #FAEEF4;
+  --background-color: #EEEEEA;
+  --foreground-color: #17221E;
+  --muted: #5E6B65;
+  --line: #DADCD4;
+  --hover: #E2EADC;
+  --tile: #F8F8F5;
+  --tile-hover: #F1F5EC;
   --pill: #F7F7F7;
+  --surface: #FFFFFF;   /* inputs, chips, buttons */
 
   --accent: var(--c1);
-  --link: color-mix(in srgb, var(--c1) 90%, #000000);
+  --link: color-mix(in srgb, var(--c1) 85%, #000000);
 
   /* plot series */
   --s-num: var(--c3);
@@ -42,17 +46,18 @@
 
 :root.dark-theme {
   color-scheme: dark;
-  --background-color: #110C0F;
-  --foreground-color: #F6F0F3;
-  --muted: #A8989F;
-  --line: #2D2128;
-  --hover: #24141C;
-  --tile: #181116;
-  --tile-hover: #22151C;
+  --background-color: #0E1412;
+  --foreground-color: #EEF3EF;
+  --muted: #93A39B;
+  --line: #22302B;
+  --hover: #17251F;
+  --tile: #131B18;
+  --tile-hover: #18241F;
   --pill: #000000;
+  --surface: #0E1412;
   --accent: var(--c2);
   --link: var(--c2);
-  --s-num: #5C8DFF;
+  --s-num: var(--c4);
   --s-mass: var(--c2);
 }
 
@@ -139,7 +144,7 @@ p { padding: 5px 0; }
   padding: 0 14px;
   border: var(--stroke) solid var(--line);
   border-radius: 10px;
-  background: var(--background-color);
+  background: var(--surface);
   color: var(--foreground-color);
   font-size: var(--fs-sm);
   transition: var(--fade);
@@ -205,7 +210,7 @@ p { padding: 5px 0; }
 .dn.ready .dn-cloud { transition: opacity 0.3s, transform 0.4s; }
 
 /* ---------- mobile menu (sidebar) ---------- */
-.scrim { position: fixed; inset: 0; z-index: 30; background: rgba(22, 14, 19, 0.45); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+.scrim { position: fixed; inset: 0; z-index: 30; background: rgba(14, 24, 20, 0.45); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
 .scrim.show { opacity: 1; pointer-events: auto; }
 
 .drawer {
@@ -224,7 +229,7 @@ p { padding: 5px 0; }
   transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.22s;
 }
 
-.drawer.open { visibility: visible; transform: none; box-shadow: -24px 0 48px -32px rgba(22, 14, 19, 0.45); }
+.drawer.open { visibility: visible; transform: none; box-shadow: -24px 0 48px -32px rgba(14, 24, 20, 0.45); }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; height: 60px; padding: 0 16px 0 24px; border-bottom: var(--stroke) solid var(--line); }
 .drawer-title { font-weight: 600; letter-spacing: -0.01em; }
 .drawer nav { display: flex; flex-direction: column; gap: 4px; padding: 16px; }
@@ -348,7 +353,7 @@ h2 {
   height: 38px;
   padding: 0 44px 0 12px;
   color: var(--foreground-color);
-  background: var(--background-color);
+  background: var(--surface);
   border: var(--stroke) solid var(--line);
   border-radius: 10px;
   font-size: var(--fs-md);
@@ -391,7 +396,7 @@ h2 {
   height: 32px;
   padding: 0 14px;
   color: var(--muted);
-  background: var(--background-color);
+  background: var(--surface);
   border: var(--stroke) solid var(--line);
   border-radius: 99px;
   font-size: var(--fs-sm);
@@ -400,7 +405,8 @@ h2 {
 }
 
 .chip:hover { color: var(--foreground-color); background: var(--hover); }
-.chip[aria-pressed="true"] { color: var(--foreground-color); background: color-mix(in srgb, var(--accent) 14%, var(--background-color)); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.chip[aria-pressed="true"] { color: var(--c3); background: var(--c4); border-color: var(--c4); }
+.dark-theme .chip[aria-pressed="true"] { color: var(--c4); background: color-mix(in srgb, var(--c4) 18%, var(--background-color)); border-color: color-mix(in srgb, var(--c4) 45%, var(--line)); }
 
 /* ---------- readouts (outputs) ---------- */
 .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
@@ -408,8 +414,8 @@ h2 {
 .stat {
   min-width: 0;
   padding: 8px 12px 9px;
-  background: color-mix(in srgb, var(--accent) 4%, var(--background-color));
-  border: var(--stroke) solid color-mix(in srgb, var(--accent) 20%, var(--line));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  border: var(--stroke) solid color-mix(in srgb, var(--accent) 22%, var(--line));
   border-radius: 12px;
 }
 
@@ -424,7 +430,7 @@ h2 {
 .info svg { width: 14px; height: 14px; }
 .info:hover { color: var(--accent); }
 
-.key { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px 0 12px; color: var(--muted); background: var(--background-color); border: var(--stroke) solid var(--line); border-radius: 99px; font-size: var(--fs-sm); white-space: nowrap; }
+.key { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px 0 12px; color: var(--muted); background: var(--surface); border: var(--stroke) solid var(--line); border-radius: 99px; font-size: var(--fs-sm); white-space: nowrap; }
 .sw { width: 18px; height: 0; border-top: 2.5px solid var(--sw); }
 .key.num { --sw: var(--s-num); }
 .key.mass { --sw: var(--s-mass); }
@@ -483,7 +489,7 @@ h2 {
 
 /* ---------- Python status + loading shimmer ----------
    While Python loads, the readouts, plot and summaries show the angled band from the
-   aerosol-icon-project's loading glyphs, tinted magenta. The band is fixed to the viewport,
+   aerosol-icon-project's loading glyphs, tinted with the accent. The band is fixed to the viewport,
    so a single stripe sweeps across every box at once instead of each box running its own. */
 .py-status { display: flex; align-items: center; gap: 8px; min-height: 22px; margin-top: 10px; color: var(--muted); font-size: var(--fs-sm); }
 .py-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #F5B700; }   /* loading: the sun yellow */
