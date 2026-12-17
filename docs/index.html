@@ -17,6 +17,7 @@
    <meta property="og:title" content="autils | Aerosol utilities">
    <meta property="og:description" content="Convert between equivalent aerosol particle sizes, masses and mobilities, and between moments of lognormal size distributions.">
 
+   <link rel="icon" type="image/svg+xml" href="imgs/logo.svg">
    <link rel="icon" type="image/png" href="imgs/favicon-emerald.png">
 
    <!-- Outfit -->
@@ -88,9 +89,9 @@
          </div>
       </section>
 
-      <section id="setup" class="fold">
-         <div class="sec-head fold-head"><h2>Setup</h2><button class="fold-btn" type="button" aria-expanded="true" aria-controls="setup-body" aria-label="Show or hide Setup" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><span class="fold-sum hint" data-summary="{gas-val} · {T-val} K · {p-val} atm · ρ&lt;sub&gt;eff,100&lt;/sub&gt; {rho100-val} kg/m³ · D&lt;sub&gt;m&lt;/sub&gt; {zet-val}" aria-live="polite"></span></div>
-         <div class="fold-body" id="setup-body"><div class="fold-in">
+      <section id="setup" class="fold collapsed">
+         <div class="sec-head fold-head"><h2>Setup</h2><button class="fold-btn" type="button" aria-expanded="false" aria-controls="setup-body" aria-label="Show or hide Setup" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><span class="fold-sum hint" data-summary="{gas-val} · {T-val} K · {p-val} atm · ρ&lt;sub&gt;eff,100&lt;/sub&gt; {rho100-val} kg/m³ · D&lt;sub&gt;m&lt;/sub&gt; {zet-val}" aria-live="polite"></span></div>
+         <div class="fold-body" id="setup-body" inert><div class="fold-in">
          <div class="prose">
             <p>The gas and the mass-mobility parameters set here are used throughout the rest of the app. ρ<sub>eff,100</sub> is the effective density of a particle with a 100 nm mobility diameter. The default is soot<a class="fn" href="#ref1">[1]</a>.</p>
          </div>
@@ -169,9 +170,9 @@
                   </div></div>
                </div>
             <div class="split">
-               <div class="panel fold">
-                  <div class="panel-head fold-head"><span class="sum"><h3>Primary particles</h3><span class="fold-sum hint" data-summary="d&lt;sub&gt;p&lt;/sub&gt; {dp-val} nm · N&lt;sub&gt;p&lt;/sub&gt; {Np-val}" aria-live="polite"></span></span><button class="fold-btn" type="button" aria-expanded="true" aria-controls="panel4-body" aria-label="Show or hide Primary particles" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
-                  <div class="fold-body" id="panel4-body"><div class="fold-in">
+               <div class="panel fold collapsed">
+                  <div class="panel-head fold-head"><span class="sum"><h3>Primary particles</h3><span class="fold-sum hint" data-summary="d&lt;sub&gt;p&lt;/sub&gt; {dp-val} nm · N&lt;sub&gt;p&lt;/sub&gt; {Np-val}" aria-live="polite"></span></span><button class="fold-btn" type="button" aria-expanded="false" aria-controls="panel4-body" aria-label="Show or hide Primary particles" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+                  <div class="fold-body" id="panel4-body" inert><div class="fold-in">
                   <div class="fields" aria-label="Inputs">
                      <div class="field"><label for="dp100-val">d<sub>p,100</sub></label><div class="input"><input id="dp100-val" type="number" inputmode="decimal" step="0.1" value="17.8" onchange="updater()"><span class="unit">nm</span></div></div>
                      <div class="field"><label for="Dtem-val">D<sub>TEM</sub></label><div class="input no-unit"><input id="Dtem-val" type="number" inputmode="decimal" step="0.01" value="0.35" onchange="updater()"></div></div>
@@ -182,9 +183,9 @@
                   </div>
                   </div></div>
                </div>
-               <div class="panel fold">
-                  <div class="panel-head fold-head"><span class="sum"><h3>Fractal aggregate</h3><span class="fold-sum hint" data-summary="R&lt;sub&gt;g&lt;/sub&gt; {Rg-val} nm" aria-live="polite"></span></span><button class="fold-btn" type="button" aria-expanded="true" aria-controls="panel5-body" aria-label="Show or hide Fractal aggregate" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
-                  <div class="fold-body" id="panel5-body"><div class="fold-in">
+               <div class="panel fold collapsed">
+                  <div class="panel-head fold-head"><span class="sum"><h3>Fractal aggregate</h3><span class="fold-sum hint" data-summary="R&lt;sub&gt;g&lt;/sub&gt; {Rg-val} nm" aria-live="polite"></span></span><button class="fold-btn" type="button" aria-expanded="false" aria-controls="panel5-body" aria-label="Show or hide Fractal aggregate" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+                  <div class="fold-body" id="panel5-body" inert><div class="fold-in">
                   <div class="fields" aria-label="Inputs">
                      <div class="field"><label for="kf-val">Pre-factor, k<sub>f</sub></label><div class="input no-unit"><input id="kf-val" type="number" inputmode="decimal" step="0.1" value="1.30" onchange="updater()"></div></div>
                      <div class="field"><label for="Df-val">Fractal dim., D<sub>f</sub></label><div class="input no-unit"><input id="Df-val" type="number" inputmode="decimal" step="0.01" value="1.78" onchange="updater()"></div></div>
@@ -194,9 +195,9 @@
                   </div>
                   </div></div>
                </div>
-               <div class="panel fold">
-                  <div class="panel-head fold-head"><span class="sum"><h3>Concentration</h3><span class="fold-sum hint" data-summary="{Ns-val} #/cm³ · {Ms-val} µg/m³" aria-live="polite"></span></span><button class="fold-btn" type="button" aria-expanded="true" aria-controls="panel6-body" aria-label="Show or hide Concentration" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
-                  <div class="fold-body" id="panel6-body"><div class="fold-in">
+               <div class="panel fold collapsed">
+                  <div class="panel-head fold-head"><span class="sum"><h3>Concentration</h3><span class="fold-sum hint" data-summary="{Ns-val} #/cm³ · {Ms-val} µg/m³" aria-live="polite"></span></span><button class="fold-btn" type="button" aria-expanded="false" aria-controls="panel6-body" aria-label="Show or hide Concentration" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+                  <div class="fold-body" id="panel6-body" inert><div class="fold-in">
                   <div class="fields" aria-label="Inputs">
                      <div class="field"><label for="Ns-val">Number conc.</label><div class="input"><input id="Ns-val" type="number" inputmode="decimal" step="1" value="1000" onchange="updater()"><span class="unit">#/cm<sup>3</sup></span></div></div>
                   </div>
@@ -218,7 +219,7 @@
          </div>
          <div class="stack">
             <div class="panel fold">
-                  <div class="panel-head fold-head"><span class="sum"><h3>Lognormal distribution</h3><span class="fold-sum hint" data-summary="MMD {mmd-val} nm · MMAD {mmad-val} nm · {M-val} µg/m³" aria-live="polite"></span></span><button class="fold-btn" type="button" aria-expanded="true" aria-controls="panel7-body" aria-label="Show or hide Lognormal distribution" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+                  <div class="panel-head fold-head"><span class="sum"><h3>Lognormal distribution</h3><span class="fold-sum hint" data-summary="CMD {cmd-val} nm · GSD {sg-val} · MMD {mmd-val} nm" aria-live="polite"></span></span><button class="fold-btn" type="button" aria-expanded="true" aria-controls="panel7-body" aria-label="Show or hide Lognormal distribution" title="Show or hide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
                   <div class="fold-body" id="panel7-body"><div class="fold-in">
                   <div class="fields" aria-label="Inputs">
                      <div class="field"><label for="cmd-val">CMD</label><div class="input"><input id="cmd-val" type="number" inputmode="decimal" step="0.1" value="75" onchange="updater()"><span class="unit">nm</span></div></div>

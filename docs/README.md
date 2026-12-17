@@ -11,7 +11,7 @@ So the web app and the package can't drift apart.
 index.html          the page (plain HTML; edit directly)
 wiki.html           notes page linked from the (i) icons
 style.css           all styling, including the loading shimmer
-imgs/               favicon-emerald.png (logo and favicon)
+imgs/               logo.svg (logo and favicon); favicon-emerald.png (PNG favicon fallback)
 js/config.js        where Pyodide and autils come from  ← the only file you normally edit
 js/app.js           loads Python, sends the inputs to it, formats the results
 js/plot.js          the d3 distribution plot (drawing only)
