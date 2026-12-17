@@ -443,8 +443,9 @@ h2 {
 #my_dataviz .axis text { fill: var(--muted); }
 #my_dataviz .legend-label { fill: var(--foreground-color); font-size: 13px; }
 
-.acronyms { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 24px; margin-top: 12px; padding-top: 12px; border-top: var(--stroke) solid var(--line); font-size: var(--fs-sm); color: var(--muted); }
-.acronyms b { color: var(--foreground-color); font-weight: 500; display: inline-block; min-width: 3.4em; }
+/* acronym definitions, set small and tight like footnotes */
+.acronyms { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0 24px; margin: 12px 0 0; font-size: 0.75rem; line-height: 1.35; color: var(--muted); }
+.acronyms b { font-weight: 500; display: inline-block; min-width: 3.2em; }
 
 /* ---------- notes and references ---------- */
 .refs { display: grid; gap: 8px; max-width: 74ch; margin-top: 14px; }
